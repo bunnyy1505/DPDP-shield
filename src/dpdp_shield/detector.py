@@ -43,8 +43,18 @@ ALL_ENTITY_TYPES: frozenset[str] = frozenset(
 # Fast translation table to strip separators without regex overhead.
 _STRIP_SEP_TABLE = str.maketrans("", "", " \t\r\n-./()")
 
-# Standard payment card IIN prefixes (Visa, MC, Amex, RuPay/Discover).
-_CARD_IIN_RE = re.compile(r"^(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|2(?:2[2-9]|[3-6]\d|7[01])\d{12}|3[47]\d{13}|6(?:0|5|4[4-9])\d{14}|8[12]\d{14})$")
+# Standard payment card IIN prefixes (Visa, Mastercard, Amex, RuPay, Maestro, Discover).
+_CARD_IIN_RE = re.compile(
+    r"^(?:"
+    r"4\d{12}(?:\d{3})?"
+    r"|5[1-5]\d{14}"
+    r"|2(?:2[2-9]|[3-6]\d|7[01])\d{12}"
+    r"|3[47]\d{13}"
+    r"|(?:60|65|64[4-9]|81|82|508|353|356)\d{14}"
+    r"|652[12]\d{12}"
+    r"|(?:5018|5020|5038|5893|6304|6759|676[1-3])\d{8,15}"
+    r")$"
+)
 
 # Precompiled fast guards.
 _HAS_DIGIT_RE = re.compile(r"\d")
