@@ -14,15 +14,23 @@ Privacy-engineering design:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 import secrets
+import sqlite3
 import time
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .db import ShieldDatabase
 from .vault import hash_user_id
+
+
+class ConsentAlreadyExistsError(ValueError):
+    """Raised when attempting to create a consent with an already-existing consent_id."""
 
 _CONSENT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS consents (
@@ -78,9 +86,18 @@ class ConsentCheckResult:
 class ConsentRegistry:
     """Tracks DPDP purpose-scoped consent artifacts and checks every LLM call."""
 
-    def __init__(self, db: ShieldDatabase, master_key: bytes) -> None:
+    def __init__(
+        self,
+        db: ShieldDatabase,
+        master_key: bytes,
+        *,
+        default_ttl_days: int = 365,
+        allow_wildcard: bool = False,
+    ) -> None:
         self.db = db
         self._master_key = master_key
+        self._default_ttl_days = default_ttl_days
+        self._allow_wildcard = allow_wildcard
         self.db.execute_script(_CONSENT_SCHEMA)
 
     def _u_hash(self, user_id: str) -> str:
@@ -91,40 +108,75 @@ class ConsentRegistry:
         user_id: str,
         purpose: str,
         *,
+        allowed_processors: list[str] | None = None,
         lawful_basis: str = "consent",
         notice_version: str = "dpdp-notice-v1",
-        allowed_processors: list[str] | None = None,
-        ttl_days: int | None = 365,
+        ttl_days: int | None | object = ...,
         consent_id: str | None = None,
     ) -> dict[str, Any]:
-        """Record a new purpose-scoped consent grant."""
+        """Record a new purpose-scoped consent grant.
+
+        `allowed_processors` must be explicitly specified and non-empty so consent
+        never silently authorizes every downstream LLM processor.
+        """
+        if not isinstance(user_id, str) or not user_id.strip():
+            raise ValueError("user_id must be a non-empty string")
+        if not isinstance(purpose, str) or not purpose.strip():
+            raise ValueError("purpose must be a non-empty string")
         purpose_clean = purpose.strip().lower()
-        if not purpose_clean:
-            raise ValueError("purpose must be non-empty")
-        cid = consent_id or f"cns_{uuid.uuid4().hex[:16]}"
+
+        if allowed_processors is None or not isinstance(allowed_processors, list) or not allowed_processors:
+            raise ValueError(
+                "allowed_processors must be a non-empty list of processor names (e.g. ['openai'])."
+            )
+        cleaned_procs: set[str] = set()
+        for item in allowed_processors:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError("Each entry in allowed_processors must be a non-empty string")
+            norm = item.strip().lower()
+            if norm == "*" and not self._allow_wildcard:
+                raise ValueError(
+                    "Wildcard '*' processor consent is disabled; list explicit processors "
+                    "or set DPDP_ALLOW_WILDCARD_CONSENT=1."
+                )
+            cleaned_procs.add(norm)
+        processors = sorted(cleaned_procs)
+
+        effective_ttl = self._default_ttl_days if ttl_days is ... else ttl_days
+        if effective_ttl is not None:
+            if isinstance(effective_ttl, bool) or not isinstance(effective_ttl, int) or effective_ttl <= 0:
+                raise ValueError("ttl_days must be a positive integer or null")
+
+        if consent_id is not None and (not isinstance(consent_id, str) or not consent_id.strip()):
+            raise ValueError("consent_id must be a non-empty string")
+        cid = consent_id.strip() if consent_id else f"cns_{uuid.uuid4().hex[:16]}"
         u_hash = self._u_hash(user_id)
         now = time.time()
-        expires_at = now + (ttl_days * 86400) if ttl_days is not None else None
-        processors = sorted({p.strip().lower() for p in (allowed_processors or ["*"])})
+        expires_at = now + (effective_ttl * 86400) if effective_ttl is not None else None
         with self.db.lock:
-            self.db.conn.execute(
-                """
-                INSERT INTO consents (
-                    consent_id, user_hash, purpose, lawful_basis, notice_version,
-                    allowed_processors, status, granted_at, expires_at, revoked_at
-                ) VALUES (?, ?, ?, ?, ?, ?, 'granted', ?, ?, NULL)
-                """,
-                (
-                    cid,
-                    u_hash,
-                    purpose_clean,
-                    lawful_basis,
-                    notice_version,
-                    json.dumps(processors),
-                    now,
-                    expires_at,
-                ),
-            )
+            try:
+                self.db.conn.execute(
+                    """
+                    INSERT INTO consents (
+                        consent_id, user_hash, purpose, lawful_basis, notice_version,
+                        allowed_processors, status, granted_at, expires_at, revoked_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'granted', ?, ?, NULL)
+                    """,
+                    (
+                        cid,
+                        u_hash,
+                        purpose_clean,
+                        lawful_basis,
+                        notice_version,
+                        json.dumps(processors),
+                        now,
+                        expires_at,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ConsentAlreadyExistsError(
+                    f"Consent with consent_id '{cid}' already exists"
+                ) from exc
         return {
             "consent_id": cid,
             "purpose": purpose_clean,
@@ -280,12 +332,58 @@ def _compute_entry_hash(
 
 
 class AuditLogger:
-    """Append-only SHA-256 hash-chained audit logger with unlinkable erasure."""
+    """Append-only SHA-256 hash-chained audit logger with unlinkable erasure and head anchoring."""
 
-    def __init__(self, db: ShieldDatabase, master_key: bytes) -> None:
+    def __init__(
+        self,
+        db: ShieldDatabase,
+        master_key: bytes,
+        *,
+        anchor_path: Path | None = None,
+    ) -> None:
         self.db = db
         self._master_key = master_key
+        self._anchor_key = hashlib.sha256(b"dpdp-shield-audit-anchor-v1:" + master_key).digest()
+        self.anchor_path = Path(anchor_path) if anchor_path is not None else None
         self.db.execute_script(_CONSENT_SCHEMA)
+
+    def _sign_anchor(self, seq: int, entry_hash: str) -> str:
+        msg = f"{seq}:{entry_hash}".encode("ascii")
+        return hmac.new(self._anchor_key, msg, hashlib.sha256).hexdigest()
+
+    def write_anchor(self, seq: int | None = None, entry_hash: str | None = None) -> dict[str, Any] | None:
+        """Persist the signed hash-chain head checkpoint outside the SQLite database."""
+        if self.anchor_path is None:
+            return None
+        if seq is None or entry_hash is None:
+            with self.db.lock:
+                row = self.db.conn.execute(
+                    "SELECT seq, entry_hash FROM audit_log ORDER BY seq DESC LIMIT 1"
+                ).fetchone()
+            if row is None:
+                seq, entry_hash = 0, _GENESIS_HASH
+            else:
+                seq, entry_hash = int(row["seq"]), str(row["entry_hash"])
+        anchor = {
+            "seq": int(seq),
+            "entry_hash": entry_hash,
+            "hmac": self._sign_anchor(int(seq), entry_hash),
+        }
+        self.anchor_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = self.anchor_path.with_suffix(self.anchor_path.suffix + ".tmp")
+        tmp_path.write_text(json.dumps(anchor, sort_keys=True), encoding="utf-8")
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp_path, self.anchor_path)
+        return anchor
+
+    def _read_anchor(self, anchor_path: Path | None = None) -> dict[str, Any] | None:
+        target = anchor_path or self.anchor_path
+        if target is None or not target.exists():
+            return None
+        return json.loads(target.read_text(encoding="utf-8"))
 
     def _u_hash(self, user_id: str) -> str:
         return hash_user_id(self._master_key, user_id)
@@ -379,11 +477,14 @@ class AuditLogger:
                         entry_hash,
                     ),
                 )
-                seq = cur.lastrowid
+                seq = int(cur.lastrowid)
                 self.db.conn.execute("COMMIT;")
             except Exception:
                 self.db.conn.execute("ROLLBACK;")
                 raise
+
+        if self.anchor_path is not None:
+            self.write_anchor(seq, entry_hash)
 
         return {
             "seq": seq,
@@ -456,15 +557,25 @@ class AuditLogger:
             for r in rows
         ]
 
-    def verify_chain(self) -> tuple[bool, int, int | None]:
-        """Verify SHA-256 hash chain integrity. Returns `(valid, checked_count, broken_seq)`."""
+    def verify_chain_detailed(self, anchor_path: Path | None = None) -> dict[str, Any]:
+        """Verify SHA-256 hash chain integrity AND external signed head anchor.
+
+        Detects edits, middle deletions, AND tail truncation / database rollback.
+        """
         with self.db.lock:
             rows = self.db.conn.execute("SELECT * FROM audit_log ORDER BY seq ASC").fetchall()
 
         expected_prev = _GENESIS_HASH
+        head_seq = 0
         for r in rows:
             if r["prev_hash"] != expected_prev:
-                return False, len(rows), r["seq"]
+                return {
+                    "valid": False,
+                    "entries_checked": len(rows),
+                    "broken_seq": int(r["seq"]),
+                    "reason": "prev_hash_mismatch",
+                    "anchor_checked": False,
+                }
             recomputed = _compute_entry_hash(
                 r["prev_hash"],
                 r["request_id"],
@@ -479,6 +590,76 @@ class AuditLogger:
                 r["latency_ms"],
             )
             if recomputed != r["entry_hash"]:
-                return False, len(rows), r["seq"]
+                return {
+                    "valid": False,
+                    "entries_checked": len(rows),
+                    "broken_seq": int(r["seq"]),
+                    "reason": "entry_hash_mismatch",
+                    "anchor_checked": False,
+                }
             expected_prev = r["entry_hash"]
-        return True, len(rows), None
+            head_seq = int(r["seq"])
+
+        anchor_checked = False
+        anchor = None
+        try:
+            anchor = self._read_anchor(anchor_path)
+        except Exception:
+            return {
+                "valid": False,
+                "entries_checked": len(rows),
+                "broken_seq": head_seq or None,
+                "reason": "anchor_unreadable",
+                "anchor_checked": True,
+            }
+
+        if anchor is not None:
+            anchor_checked = True
+            a_seq = anchor.get("seq")
+            a_hash = anchor.get("entry_hash")
+            a_mac = anchor.get("hmac")
+            if (
+                not isinstance(a_seq, int)
+                or not isinstance(a_hash, str)
+                or not isinstance(a_mac, str)
+                or not hmac.compare_digest(self._sign_anchor(a_seq, a_hash), a_mac)
+            ):
+                return {
+                    "valid": False,
+                    "entries_checked": len(rows),
+                    "broken_seq": head_seq or None,
+                    "reason": "anchor_signature_invalid",
+                    "anchor_checked": True,
+                }
+            if head_seq < a_seq:
+                return {
+                    "valid": False,
+                    "entries_checked": len(rows),
+                    "broken_seq": head_seq or None,
+                    "reason": "chain_truncated",
+                    "anchor_checked": True,
+                    "expected_head_seq": a_seq,
+                    "actual_head_seq": head_seq,
+                }
+            if head_seq == a_seq and expected_prev != a_hash:
+                return {
+                    "valid": False,
+                    "entries_checked": len(rows),
+                    "broken_seq": head_seq or None,
+                    "reason": "anchor_hash_mismatch",
+                    "anchor_checked": True,
+                }
+
+        return {
+            "valid": True,
+            "entries_checked": len(rows),
+            "broken_seq": None,
+            "reason": "ok",
+            "anchor_checked": anchor_checked,
+            "head_seq": head_seq,
+        }
+
+    def verify_chain(self, anchor_path: Path | None = None) -> tuple[bool, int, int | None]:
+        """Verify SHA-256 hash chain + anchor. Returns `(valid, checked_count, broken_seq)`."""
+        res = self.verify_chain_detailed(anchor_path=anchor_path)
+        return bool(res["valid"]), int(res["entries_checked"]), res["broken_seq"]
