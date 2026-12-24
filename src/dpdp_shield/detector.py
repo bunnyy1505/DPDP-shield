@@ -40,6 +40,12 @@ ALL_ENTITY_TYPES: frozenset[str] = frozenset(
     {AADHAAR, PAN, PHONE, UPI_ID, BANK_ACCOUNT, IFSC, CARD}
 )
 
+# Fast translation table to strip separators without regex overhead.
+_STRIP_SEP_TABLE = str.maketrans("", "", " \t\r\n-./()")
+
+# Standard payment card IIN prefixes (Visa, MC, Amex, RuPay/Discover).
+_CARD_IIN_RE = re.compile(r"^(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|2(?:2[2-9]|[3-6]\d|7[01])\d{12}|3[47]\d{13}|6(?:0|5|4[4-9])\d{14}|8[12]\d{14})$")
+
 # Precompiled fast guards.
 _HAS_DIGIT_RE = re.compile(r"\d")
 _HAS_ALPHA_RE = re.compile(r"[A-Za-z]")
@@ -88,23 +94,14 @@ _PHONE_RE = re.compile(
     r"("
     r"(?:(?:\(\s*\+?91\s*\)|(?:\+|00)?91)[\s\-./]*)?"
     r"(?:0[\s\-./]*)?"
+    r"(?:"
     r"[6-9]\d{4}[\s\-./]?\d{5}"
-    r"|"
-    r"(?:(?:\(\s*\+?91\s*\)|(?:\+|00)?91)[\s\-./]*)?"
-    r"(?:0[\s\-./]*)?"
-    r"[6-9]\d{2}[\s\-./]\d{3}[\s\-./]\d{4}"
-    r"|"
-    r"(?:(?:\(\s*\+?91\s*\)|(?:\+|00)?91)[\s\-./]*)?"
-    r"(?:0[\s\-./]*)?"
-    r"[6-9]\d{2}[\s\-./]\d{4}[\s\-./]\d{3}"
-    r"|"
-    r"(?:(?:\(\s*\+?91\s*\)|(?:\+|00)?91)[\s\-./]*)?"
-    r"(?:0[\s\-./]*)?"
-    r"[6-9]\d{1}[\s\-./]\d{4}[\s\-./]\d{4}"
-    r"|"
-    r"(?:(?:\(\s*\+?91\s*\)|(?:\+|00)?91)[\s\-./]*)?"
-    r"(?:0[\s\-./]*)?"
-    r"[6-9]\d[\s\-./]\d{2}[\s\-./]\d{2}[\s\-./]\d{2}[\s\-./]\d{2}"
+    r"|[6-9]\d{3}[\s\-./]\d{3}[\s\-./]\d{3}"
+    r"|[6-9]\d{2}[\s\-./]\d{3}[\s\-./]\d{4}"
+    r"|[6-9]\d{2}[\s\-./]\d{4}[\s\-./]\d{3}"
+    r"|[6-9]\d{1}[\s\-./]\d{4}[\s\-./]\d{4}"
+    r"|[6-9]\d[\s\-./]\d{2}[\s\-./]\d{2}[\s\-./]\d{2}[\s\-./]\d{2}"
+    r")"
     r")"
     r"(?![0-9@A-Za-z])"
 )
@@ -112,7 +109,7 @@ _PHONE_RE = re.compile(
 # Aadhaar 12-digit grouped/ungrouped (must start with 2-9).
 _AADHAAR_RE = re.compile(
     r"(?<![A-Za-z0-9])"
-    r"([2-9]\d{3}[\s\-.]{0,2}\d{4}[\s\-.]{0,2}\d{4})"
+    r"([2-9]\d{3}(?:\s*[-.]\s*|\s{0,2})\d{4}(?:\s*[-.]\s*|\s{0,2})\d{4})"
     r"(?![0-9@])"
 )
 
@@ -311,7 +308,7 @@ class PIIDetector:
                     s, e = m.start(1), m.end(1)
                     if any(not (e <= ps or s >= pe) for ps, pe in seen_pan):
                         continue
-                    compact = re.sub(r"[\s\-]+", "", m.group(1))
+                    compact = m.group(1).translate(_STRIP_SEP_TABLE)
                     fmt_ok, strict_ok = is_valid_pan(compact)
                     if not fmt_ok:
                         continue
@@ -323,15 +320,19 @@ class PIIDetector:
                         os_, oe_ = _map_span(s, e, idx_map, orig_len)
                         candidates.append(PIIMatch(PAN, text[os_:oe_], os_, oe_, conf, "pan_loose"))
 
+        # Precompute bank cue presence once (reused for loose IFSC + bank accounts).
+        msg_has_bank_word = (_BANK_CUE_RE.search(norm) is not None) if has_digits else False
+
         # 3. IFSC codes.
         if has_alpha and has_digits and IFSC in enabled:
+            has_ifsc_cue_msg = _IFSC_CUE_RE.search(norm) is not None
             for m in _IFSC_TIGHT_RE.finditer(norm):
                 raw = m.group(1)
                 s, e = m.start(1), m.end(1)
                 fmt_ok, known_bank = is_valid_ifsc(raw)
                 if not fmt_ok:
                     continue
-                has_ifsc_ctx = _IFSC_CUE_RE.search(_window(norm, s, e, 44)) is not None
+                has_ifsc_ctx = has_ifsc_cue_msg and (_IFSC_CUE_RE.search(_window(norm, s, e, 44)) is not None)
                 if known_bank:
                     conf = 0.99 if has_ifsc_ctx else 0.94
                     validator = "ifsc_known_bank"
@@ -345,25 +346,24 @@ class PIIDetector:
                     os_, oe_ = _map_span(s, e, idx_map, orig_len)
                     candidates.append(PIIMatch(IFSC, text[os_:oe_], os_, oe_, conf, validator))
 
-            if _IFSC_CUE_RE.search(norm):
+            if has_ifsc_cue_msg or msg_has_bank_word:
                 for m in _IFSC_LOOSE_RE.finditer(norm):
                     s, e = m.start(1), m.end(1)
-                    compact = re.sub(r"[\s\-]+", "", m.group(1))
+                    compact = m.group(1).translate(_STRIP_SEP_TABLE)
                     fmt_ok, known_bank = is_valid_ifsc(compact)
                     if not fmt_ok:
                         continue
-                    if not _IFSC_CUE_RE.search(_window(norm, s, e, 44)):
+                    has_local_ifsc = has_ifsc_cue_msg and (_IFSC_CUE_RE.search(_window(norm, s, e, 44)) is not None)
+                    if not has_local_ifsc and not (known_bank and msg_has_bank_word):
                         continue
                     has_ifsc_in_msg = True
-                    conf = 0.90 if known_bank else 0.76
+                    conf = 0.92 if known_bank else 0.76
                     if conf >= min_conf:
                         os_, oe_ = _map_span(s, e, idx_map, orig_len)
                         candidates.append(PIIMatch(IFSC, text[os_:oe_], os_, oe_, conf, "ifsc_loose"))
 
         # Track whether message has bank context (speeds up bank account detection).
-        msg_has_bank_ctx = (
-            has_ifsc_in_msg or (_BANK_CUE_RE.search(norm) is not None)
-        ) if has_digits else False
+        msg_has_bank_ctx = has_ifsc_in_msg or msg_has_bank_word
 
         # 4. Aadhaar numbers (12 digits with Verhoeff checksum / strong Aadhaar cue).
         if has_digits and AADHAAR in enabled:
@@ -455,16 +455,19 @@ class PIIDetector:
             for m in _LONG_DIGITS_RE.finditer(norm):
                 s, e = m.start(1), m.end(1)
                 raw = m.group(1)
-                digits = strip_to_digits(raw)
+                digits = raw if raw.isascii() and raw.isdigit() else strip_to_digits(raw)
                 n_dig = len(digits)
                 pref = _prefix(norm, s, 30)
                 ctx = _window(norm, s, e, 48)
                 is_neg = _NEGATIVE_PREFIX_RE.search(pref) is not None
+                has_pref_bank = _BANK_CUE_RE.search(pref) is not None
 
-                # Payment card check (13-19 digits + Luhn).
+                # Payment card check (13-19 digits + Luhn + IIN or explicit card cue).
                 if CARD in enabled and 13 <= n_dig <= 19 and luhn_check(digits):
                     has_card_ctx = _CARD_CUE_RE.search(ctx) is not None
-                    if not is_neg or has_card_ctx:
+                    is_card_iin = _CARD_IIN_RE.match(digits) is not None
+                    # Never let a coincidental Luhn pass steal an explicitly labeled bank account.
+                    if has_card_ctx or (is_card_iin and not has_pref_bank and not is_neg):
                         conf = 0.97 if has_card_ctx else 0.88
                         if conf >= min_conf:
                             os_, oe_ = _map_span(s, e, idx_map, orig_len)
@@ -476,7 +479,6 @@ class PIIDetector:
                 # Bank account check (9-18 digits, requires bank/IFSC context).
                 if BANK_ACCOUNT in enabled and msg_has_bank_ctx and is_plausible_bank_account(digits):
                     has_local_bank = _BANK_CUE_RE.search(ctx) is not None
-                    has_pref_bank = _BANK_CUE_RE.search(pref) is not None
                     if is_neg and not has_pref_bank:
                         continue
                     if not has_local_bank and not has_ifsc_in_msg:

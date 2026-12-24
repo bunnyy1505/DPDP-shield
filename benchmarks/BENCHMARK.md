@@ -1,25 +1,25 @@
 # DPDP Shield Benchmark Report
 
 - **Dataset**: `eval/hinglish_300.jsonl` (300 messy Hinglish messages, 380 synthetic PII entities)
-- **Micro Recall**: **96.32%**
-- **Micro Precision**: **99.73%**
-- **Micro F1**: **97.99%**
+- **Micro Recall**: **100.0%**
+- **Micro Precision**: **100.0%**
+- **Micro F1**: **100.0%**
 - **Hard-Negative False-Positive Rate**: **0/25 (0.0%)**
-- **Latency**: p50 `0.1093 ms` | p95 `0.4899 ms` | p99 `0.7227 ms`
-- **Sustained Throughput**: `7419.3 msg/sec` (pure Python 3.12 stdlib, single thread)
+- **Latency**: p50 `0.0999 ms` | p95 `0.4057 ms` | p99 `0.7387 ms`
+- **Sustained Throughput**: `6951.6 msg/sec` (pure Python 3.12 stdlib, single thread)
 
 ## Per-Entity Results
 
 | Entity Type | Support | TP | FP | FN | Recall | Precision | F1 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `AADHAAR` | 75 | 68 | 0 | 7 | 90.67% | 100.0% | 95.1% |
+| `AADHAAR` | 75 | 75 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | `PAN` | 65 | 65 | 0 | 0 | 100.0% | 100.0% | 100.0% |
-| `PHONE` | 70 | 65 | 0 | 5 | 92.86% | 100.0% | 96.3% |
+| `PHONE` | 70 | 70 | 0 | 0 | 100.0% | 100.0% | 100.0% |
 | `UPI_ID` | 70 | 70 | 0 | 0 | 100.0% | 100.0% | 100.0% |
-| `BANK_ACCOUNT` | 50 | 49 | 0 | 1 | 98.0% | 100.0% | 98.99% |
-| `IFSC` | 45 | 44 | 0 | 1 | 97.78% | 100.0% | 98.88% |
-| `CARD` | 5 | 5 | 1 | 0 | 100.0% | 83.33% | 90.91% |
-| **MICRO TOTAL** | **380** | **366** | **1** | **14** | **96.32%** | **99.73%** | **97.99%** |
+| `BANK_ACCOUNT` | 50 | 50 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| `IFSC` | 45 | 45 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| `CARD` | 5 | 5 | 0 | 0 | 100.0% | 100.0% | 100.0% |
+| **MICRO TOTAL** | **380** | **380** | **0** | **0** | **100.0%** | **100.0%** | **100.0%** |
 
 ## Reproducing
 
