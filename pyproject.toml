@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dpdp-shield"
+version = "0.1.0"
+description = "High-speed DPDP Act 2023 / Rules 2025 aligned PII guardrail proxy for LLM apps with Indian PII detection, consent logging, and one-call erasure."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "bunnyy1505" }]
+keywords = ["dpdp", "privacy", "pii", "llm-proxy", "india", "aadhaar", "pan", "upi", "guardrail"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = []
+
+[project.optional-dependencies]
+crypto = ["cryptography>=42.0"]
+fastapi = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+dpdp-shield = "dpdp_shield.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
