@@ -1,0 +1,20 @@
+{"id": "ben_01", "category": "hard_negative", "text": "Bhai aaj Bangalore me bohot traffic tha, office 11 baje pahuncha.", "entities": []}
+{"id": "ben_02", "category": "hard_negative", "text": "DPDP Rules 2025 ka 18-month timeline 13 May 2027 ko end ho raha hai.", "entities": []}
+{"id": "ben_03", "category": "hard_negative", "text": "Mera salary hike 18% hua iss saal, par tax slab badh gaya.", "entities": []}
+{"id": "ben_04", "category": "hard_negative", "text": "Server uptime 99.99% tha Q3 me, latency p95 45ms rahi.", "entities": []}
+{"id": "ben_05", "category": "hard_negative", "text": "Mumbai Indians vs CSK match shaam 7:30 baje start hoga.", "entities": []}
+{"id": "ben_06", "category": "hard_negative", "text": "Git commit hash 5591f628a9b0c1d2e3f4 deploy ho gaya staging pe.", "entities": []}
+{"id": "ben_07", "category": "hard_negative", "text": "Flipkart order id 4029182736 abhi out for delivery dikha raha hai.", "entities": []}
+{"id": "ben_08", "category": "hard_negative", "text": "Invoice INV-2026-004512 ka total Rs. 1,45,000 including 18% GST hai.", "entities": []}
+{"id": "ben_09", "category": "hard_negative", "text": "Please email resumes to hiring@startup.io or founder@acme.co.in.", "entities": []}
+{"id": "ben_10", "category": "hard_negative", "text": "Docker container port 8080 pe listen kar raha hai localhost mein.", "entities": []}
+{"id": "ben_11", "category": "hard_negative", "text": "Train 12951 Mumbai Rajdhani platform 3 pe 16:40 pe aayegi.", "entities": []}
+{"id": "ben_12", "category": "hard_negative", "text": "Pincode 400001 Fort Mumbai me courier 2 din me pahunch jayega.", "entities": []}
+{"id": "ben_13", "category": "hard_negative", "text": "Ticket #8839201456 resolved marked hai, close kr do.", "entities": []}
+{"id": "ben_14", "category": "hard_negative", "text": "RBI repo rate 6.50% rakha gaya MPC meeting ke baad.", "entities": []}
+{"id": "ben_15", "category": "hard_negative", "text": "Kya kal morning 10 AM standup call hai? Link team@company.org pe bhejna.", "entities": []}
+{"id": "ben_16", "category": "hard_negative", "text": "Aaj Nifty 50 close hua 24,850 points par, Sensex 81,200.", "entities": []}
+{"id": "ben_17", "category": "hard_negative", "text": "Transaction ID TXN-782910384756 pending tha, reverse ho gaya.", "entities": []}
+{"id": "ben_18", "category": "hard_negative", "text": "Chai sutta break chalte hain 4 baje terrace pe!", "entities": []}
+{"id": "ben_19", "category": "hard_negative", "text": "Release v2.4.1 me Python 3.12 compatibility fix add ki hai.", "entities": []}
+{"id": "ben_20", "category": "hard_negative", "text": "Yaar biryani ordering ke liye Swiggy Zomato dono pe offer chal raha hai.", "entities": []}

@@ -1,0 +1,20 @@
+{"id": "adv_01", "category": "adversarial", "text": "bro jaldi bhejo mera aadhr: 2345  6789  0124 ok na??", "entities": [{"entity_type": "AADHAAR", "value": "2345  6789  0124"}]}
+{"id": "adv_02", "category": "adversarial", "text": "pls refund to priya.k_2025@okhdfcbank, thx 🙏", "entities": [{"entity_type": "UPI_ID", "value": "priya.k_2025@okhdfcbank"}]}
+{"id": "adv_03", "category": "adversarial", "text": "PAN mera [abcpe1234f] aur mob (+91)-98123-45678 hai", "entities": [{"entity_type": "PAN", "value": "abcpe1234f"}, {"entity_type": "PHONE", "value": "(+91)-98123-45678"}]}
+{"id": "adv_04", "category": "adversarial", "text": "SBIN 0004321 | a/c: 30987654321 — salary credited nhi hui", "entities": [{"entity_type": "IFSC", "value": "SBIN 0004321"}, {"entity_type": "BANK_ACCOUNT", "value": "30987654321"}]}
+{"id": "adv_05", "category": "adversarial", "text": "mere papa ka gpay 9876501234@ybl hai par order id 9876543210 cancel krna hai", "entities": [{"entity_type": "UPI_ID", "value": "9876501234@ybl"}]}
+{"id": "adv_06", "category": "adversarial", "text": "Bhai mera p.a.n. card ABCDE-1234-F h", "entities": [{"entity_type": "PAN", "value": "ABCDE-1234-F"}]}
+{"id": "adv_07", "category": "adversarial", "text": "contact me @ +91 9876 543 210 or email meera.jain@gmail.com", "entities": [{"entity_type": "PHONE", "value": "+91 9876 543 210"}]}
+{"id": "adv_08", "category": "adversarial", "text": "UTR412345678901 fail hua, mera bank khata 50100987654321 (HDFC0001234) check kro", "entities": [{"entity_type": "BANK_ACCOUNT", "value": "50100987654321"}, {"entity_type": "IFSC", "value": "HDFC0001234"}]}
+{"id": "adv_09", "category": "adversarial", "text": "bhai mera number 98765.43210 pe otp bhej, aur 99887.76655 alternate hai", "entities": [{"entity_type": "PHONE", "value": "98765.43210"}, {"entity_type": "PHONE", "value": "99887.76655"}]}
+{"id": "adv_10", "category": "adversarial", "text": "UPI: RAHUL-99@SUPERYES; fallback: amit@ptaxis", "entities": [{"entity_type": "UPI_ID", "value": "RAHUL-99@SUPERYES"}, {"entity_type": "UPI_ID", "value": "amit@ptaxis"}]}
+{"id": "adv_11", "category": "adversarial", "text": "Mera आधार नं २९०१\u200b ३४५६\u200c ७८९४ hai pls ekyc complete kro", "entities": [{"entity_type": "AADHAAR", "value": "२९०१\u200b ३४५६\u200c ७८९४"}]}
+{"id": "adv_12", "category": "adversarial", "text": "rupay card 6521501234567890? wait actually 6071151234567891 is valid Luhn", "entities": [{"entity_type": "CARD", "value": "6071151234567891"}]}
+{"id": "adv_13", "category": "adversarial", "text": "IMPS bhej: acct 0012345678901 ifsc icic0000456", "entities": [{"entity_type": "BANK_ACCOUNT", "value": "0012345678901"}, {"entity_type": "IFSC", "value": "icic0000456"}]}
+{"id": "adv_14", "category": "adversarial", "text": "whatsapp: 09123456789!! jaldi msg kr", "entities": [{"entity_type": "PHONE", "value": "09123456789"}]}
+{"id": "adv_15", "category": "adversarial", "text": "meri wife ka adhaar no 4567.8901.2349 hai aur unka pan bcdpe5678g", "entities": [{"entity_type": "AADHAAR", "value": "4567.8901.2349"}, {"entity_type": "PAN", "value": "bcdpe5678g"}]}
+{"id": "adv_16", "category": "adversarial", "text": "bhai pay on kiran@fam ya phir 8765432109@apl ok?", "entities": [{"entity_type": "UPI_ID", "value": "kiran@fam"}, {"entity_type": "UPI_ID", "value": "8765432109@apl"}]}
+{"id": "adv_17", "category": "adversarial", "text": "account num 1122 3344 5566 7788, IFSC PUNB0123400", "entities": [{"entity_type": "BANK_ACCOUNT", "value": "1122 3344 5566 7788"}, {"entity_type": "IFSC", "value": "PUNB0123400"}]}
+{"id": "adv_18", "category": "adversarial", "text": "invoice #998811223344 aur booking ref 7766554433 dono cancel kr do", "entities": []}
+{"id": "adv_19", "category": "adversarial", "text": "mera naya mobile 78 90 12 34 56 hai save kr lena", "entities": [{"entity_type": "PHONE", "value": "78 90 12 34 56"}]}
+{"id": "adv_20", "category": "adversarial", "text": "sir ne bola tha pan ZZZTZ0001Z check krna — ye valid entity hai", "entities": [{"entity_type": "PAN", "value": "ZZZTZ0001Z"}]}
