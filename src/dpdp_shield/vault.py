@@ -29,8 +29,12 @@ except ImportError:  # pragma: no cover - optional extra
     _AESGCM = None
 
 _TOKEN_RE = re.compile(
-    r"<(AADHAAR|PAN|PHONE|UPI_ID|BANK_ACCOUNT|IFSC|CARD)_([0-9A-F]{8})>"
+    r"<(AADHAAR|PAN|PHONE|UPI_ID|BANK_ACCOUNT|IFSC|CARD)_([0-9A-F]{32})>"
 )
+
+
+class TokenCollisionError(RuntimeError):
+    """Raised if two distinct PII values ever map to the same vault token."""
 
 _VAULT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS user_keys (
@@ -176,6 +180,17 @@ class TokenVault:
         self._tok_to_val: dict[str, dict[str, str]] = {}
         self._digest_to_tok: dict[str, dict[str, str]] = {}
         self.db.execute_script(_VAULT_SCHEMA)
+        self.db.verify_or_bind_master_key(master_key)
+
+    def encrypt_service_blob(self, plaintext: bytes, aad: bytes) -> tuple[bytes, bytes, bytes, str]:
+        """Encrypt internal metadata (e.g., pending erasure outbox targets) under KEK."""
+        return _aead_encrypt(self._wrap_key, plaintext, aad)
+
+    def decrypt_service_blob(
+        self, ct: bytes, nonce: bytes, tag: bytes, aad: bytes, algorithm: str
+    ) -> bytes:
+        """Decrypt internal metadata encrypted with `encrypt_service_blob`."""
+        return _aead_decrypt(self._wrap_key, ct, nonce, tag, aad, algorithm)
 
     def user_hash(self, user_id: str) -> str:
         return hash_user_id(self._master_key, user_id)
@@ -276,13 +291,26 @@ class TokenVault:
                 self._tok_to_val.setdefault(u_hash, {})[token] = raw_value
                 return token
 
-            short_hex = digest[:8].upper()
+            short_hex = digest[:32].upper()  # 128-bit token space (birthday bound ~2^64)
             token = f"<{entity_type}_{short_hex}>"
+            existing_by_tok = self.db.conn.execute(
+                "SELECT value_digest FROM vault_tokens WHERE user_hash = ? AND token = ?",
+                (u_hash, token),
+            ).fetchone()
+            if existing_by_tok is not None:
+                if existing_by_tok["value_digest"] != digest:
+                    raise TokenCollisionError(
+                        f"Vault token collision detected for {token} under user {u_hash[:8]}..."
+                    )
+                u_dig[digest] = token
+                self._tok_to_val.setdefault(u_hash, {})[token] = raw_value
+                return token
+
             aad = f"{u_hash}:{token}".encode("ascii")
             ct, nonce, tag, alg = _aead_encrypt(dek, raw_value.encode("utf-8"), aad)
             self.db.conn.execute(
                 """
-                INSERT OR IGNORE INTO vault_tokens
+                INSERT INTO vault_tokens
                     (user_hash, token, entity_type, value_digest, ciphertext, nonce, tag, algorithm, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
@@ -366,6 +394,25 @@ class TokenVault:
                 """,
                 (cache_id, u_hash, purpose, ct, nonce, tag, alg, now, now + ttl_s),
             )
+
+    def get_cached_payload(self, cache_id: str, user_id: str) -> str | None:
+        """Decrypt and return a non-expired cached payload for `user_id`, or `None`."""
+        u_hash = self.user_hash(user_id)
+        dek = self._get_dek_if_exists(u_hash)
+        if dek is None:
+            return None
+        with self.db.lock:
+            row = self.db.conn.execute(
+                "SELECT payload_enc, nonce, tag, algorithm, expires_at "
+                "FROM request_cache WHERE cache_id = ? AND user_hash = ?",
+                (cache_id, u_hash),
+            ).fetchone()
+        if row is None or row["expires_at"] <= time.time():
+            return None
+        aad = f"{u_hash}:{cache_id}".encode("utf-8")
+        return _aead_decrypt(
+            dek, row["payload_enc"], row["nonce"], row["tag"], aad, row["algorithm"]
+        ).decode("utf-8")
 
     def count_user_artifacts(self, user_id: str) -> dict[str, int]:
         """Count stored encrypted vault tokens, cache rows, and key presence for `user_id`."""
