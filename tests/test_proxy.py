@@ -68,6 +68,38 @@ class TestProxyEndToEnd(unittest.TestCase):
             conn.close()
 
     def test_full_openai_anthropic_audit_and_erasure_flow(self) -> None:
+        # 0. Web dashboard is served at / and /dashboard with zero auth leakage.
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            for route in ("/", "/dashboard"):
+                conn.request("GET", route)
+                r = conn.getresponse()
+                html = r.read().decode("utf-8")
+                self.assertEqual(r.status, 200)
+                self.assertIn("DPDP Shield Console", html)
+                self.assertNotIn(self.admin_token, html)
+        finally:
+            conn.close()
+
+        # 0b. /v1/auth/sign-user requires admin auth and mints valid signed tokens.
+        st, _, _ = self._req("POST", "/v1/auth/sign-user", {"user_id": "user_x"})
+        self.assertEqual(st, 401)
+        st, signed, _ = self._req(
+            "POST",
+            "/v1/auth/sign-user",
+            {"user_id": "user_x", "purpose": "kyc_check", "ttl_s": 300},
+            headers=self.admin_hdrs,
+        )
+        self.assertEqual(st, 200)
+        self.assertIn(".", signed["token"])
+        st, _, _ = self._req(
+            "POST",
+            "/v1/auth/sign-user",
+            {"user_id": "user_x", "ttl_s": "bad"},
+            headers=self.admin_hdrs,
+        )
+        self.assertEqual(st, 400)
+
         # 1. Health check.
         st, body, _ = self._req("GET", "/health")
         self.assertEqual(st, 200)

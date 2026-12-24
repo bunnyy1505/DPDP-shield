@@ -60,7 +60,23 @@ See full report in [benchmarks/BENCHMARK.md](benchmarks/BENCHMARK.md).
 
 ---
 
-## Quickstart (Zero Dependencies)
+## Web Console (No Commands Needed)
+
+Double-click **`start_platform.bat`** (Windows) or run:
+
+```powershell
+.\start_platform.ps1
+```
+
+It auto-generates `data\master.key` (mode `0600`), prints a session `DPDP_ADMIN_TOKEN`, starts the proxy in mock mode, and opens **`http://127.0.0.1:8080/`** with:
+- **PII Masking Lab** — test Hinglish/Devanagari messages, inspect Verhoeff/Luhn validators, mask & unmask live
+- **LLM Proxy Playground** — call OpenAI/Anthropic routes (incl. tool-call JSON & `stream: true` → `400` testing) with auto-minted signed user tokens
+- **Consent Manager** — grant explicit processor-scoped consents and revoke them in one click
+- **Audit & Erasure** — live KPIs, hash-chain + anchor verification, one-call `DELETE /v1/users/{id}` receipt, and outbox retry
+
+---
+
+## Quickstart (CLI / API)
 
 Requires **Python 3.11+**.
 

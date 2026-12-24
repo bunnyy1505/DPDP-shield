@@ -19,9 +19,21 @@ import queue
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 
-from .auth import AuthError, verify_admin_token, verify_user_token
+from .auth import AuthError, sign_user_token, verify_admin_token, verify_user_token
+
+_DASHBOARD_PATH = Path(__file__).resolve().parent / "static" / "index.html"
+_DASHBOARD_HTML: bytes | None = None
+
+
+def load_dashboard_html() -> bytes:
+    """Load and cache the self-contained DPDP Shield console HTML."""
+    global _DASHBOARD_HTML
+    if _DASHBOARD_HTML is None:
+        _DASHBOARD_HTML = _DASHBOARD_PATH.read_bytes()
+    return _DASHBOARD_HTML
 from .config import ShieldConfig
 from .consent import ConsentAlreadyExistsError
 from .db import KeyMismatchError
@@ -219,6 +231,15 @@ def _make_handler(
             self.end_headers()
             self.wfile.write(body)
 
+        def _send_html(self, body: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            self.wfile.write(body)
+
         def _require_admin(self) -> None:
             if not service.config.require_admin_auth and not service.config.admin_token:
                 return
@@ -327,6 +348,10 @@ def _make_handler(
             path = parsed.path.rstrip("/") or "/"
             qs = urllib.parse.parse_qs(parsed.query)
 
+            if path in ("/", "/dashboard"):
+                self._send_html(load_dashboard_html())
+                return
+
             if path == "/health":
                 self._send_json(200, {"status": "ok", "service": "dpdp-shield"})
                 return
@@ -398,6 +423,25 @@ def _make_handler(
                 return
 
             self._require_admin()
+
+            if path == "/v1/auth/sign-user":
+                user_id = body.get("user_id")
+                if not isinstance(user_id, str) or not user_id.strip():
+                    raise ValueError("user_id string is required")
+                purpose = body.get("purpose")
+                if purpose is not None and not isinstance(purpose, str):
+                    raise ValueError("purpose must be a string or null")
+                ttl_s = body.get("ttl_s", 3600)
+                if isinstance(ttl_s, bool) or not isinstance(ttl_s, int) or ttl_s <= 0 or ttl_s > 86400:
+                    raise ValueError("ttl_s must be an integer between 1 and 86400")
+                tok = sign_user_token(
+                    service.config.effective_user_token_secret,
+                    user_id,
+                    purpose=purpose,
+                    ttl_s=ttl_s,
+                )
+                self._send_json(200, {"token": tok, "user_id": user_id, "purpose": purpose, "ttl_s": ttl_s})
+                return
 
             if path == "/v1/consents":
                 user_id = body.get("user_id")

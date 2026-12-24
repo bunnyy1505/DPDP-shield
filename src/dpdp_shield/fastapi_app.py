@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .auth import AuthError, verify_admin_token, verify_user_token
+from .auth import AuthError, sign_user_token, verify_admin_token, verify_user_token
 from .config import ShieldConfig
 from .consent import ConsentAlreadyExistsError
 from .db import KeyMismatchError
@@ -16,6 +16,7 @@ from .proxy import (
     _ANTHROPIC_FORWARD_HEADERS,
     _OPENAI_FORWARD_HEADERS,
     UpstreamConnectionPool,
+    load_dashboard_html,
 )
 from .service import ConsentError, ShieldService
 
@@ -23,7 +24,7 @@ from .service import ConsentError, ShieldService
 def create_fastapi_app(config: ShieldConfig | None = None) -> Any:
     try:
         from fastapi import FastAPI, Header, HTTPException, Query, Request
-        from fastapi.responses import JSONResponse
+        from fastapi.responses import HTMLResponse, JSONResponse
     except ImportError as exc:  # pragma: no cover - optional dependency
         raise RuntimeError(
             "FastAPI is not installed. Run: pip install 'dpdp-shield[fastapi]'"
@@ -145,6 +146,29 @@ def create_fastapi_app(config: ShieldConfig | None = None) -> Any:
                 provider=provider, response=resp, user_id=user_id, unmask=True
             )
         return JSONResponse(status_code=status_code, content=resp, headers=headers)
+
+    @app.get("/", response_class=HTMLResponse)
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def dashboard() -> HTMLResponse:
+        return HTMLResponse(content=load_dashboard_html().decode("utf-8"))
+
+    @app.post("/v1/auth/sign-user")
+    def sign_user(
+        body: dict[str, Any],
+        authorization: str | None = Header(default=None),
+        x_dpdp_admin_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        _require_admin(authorization, x_dpdp_admin_token)
+        try:
+            tok = sign_user_token(
+                service.config.effective_user_token_secret,
+                str(body["user_id"]),
+                purpose=body.get("purpose"),
+                ttl_s=int(body.get("ttl_s", 3600)),
+            )
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"token": tok, "user_id": body["user_id"], "purpose": body.get("purpose")}
 
     @app.get("/health")
     def health() -> dict[str, str]:

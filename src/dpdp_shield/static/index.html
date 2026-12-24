@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DPDP Shield — Privacy Guardrail Console</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182033;
+      --border: #243047;
+      --text: #e6ecf5;
+      --muted: #8ea0bd;
+      --accent: #22d3ee;
+      --accent-2: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(1200px 500px at 15% -10%, rgba(34, 211, 238, 0.08), transparent 60%),
+        radial-gradient(900px 400px at 90% -5%, rgba(16, 185, 129, 0.07), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
+
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; color: #061019; font-weight: 800; font-size: 16px;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.25);
+    }
+    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 12px; color: var(--muted); }
+
+    .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 12px; color: var(--muted);
+    }
+    .pill strong { color: var(--text); font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--accent-2); box-shadow: 0 0 10px rgba(16, 185, 129, 0.7); }
+    .dot.err { background: var(--danger); }
+
+    .auth-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px;
+    }
+    .auth-bar label { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .auth-bar input { flex: 1; min-width: 240px; }
+    .auth-status { font-size: 12px; font-weight: 600; }
+    .auth-status.ok { color: var(--accent-2); }
+    .auth-status.warn { color: var(--warn); }
+
+    nav.tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;
+    }
+    .tab-btn {
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      padding: 10px 16px; border-radius: 10px; cursor: pointer; font-size: 13px;
+      font-weight: 600; transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: #364769; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(16, 185, 129, 0.12));
+      border-color: var(--accent); color: var(--text);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 860px) { .grid-2, .grid-4 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+    }
+    .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .card .sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+    }
+    .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; letter-spacing: -0.02em; }
+    .kpi .value.ok { color: var(--accent-2); }
+    .kpi .value.err { color: var(--danger); }
+
+    label.field { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; font-weight: 500; }
+
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 9px 11px; font-size: 13px;
+      font-family: var(--sans); outline: none; transition: border-color 0.15s;
+    }
+    textarea { font-family: var(--mono); font-size: 12.5px; resize: vertical; min-height: 110px; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .row > * { flex: 1; min-width: 120px; }
+    .row.tight > * { flex: 0 0 auto; min-width: auto; }
+
+    .checks { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; font-size: 13px; color: var(--text); }
+    .checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 11.5px; cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+
+    button.btn {
+      background: linear-gradient(135deg, var(--accent), #06b6d4);
+      color: #051218; border: none; border-radius: 8px;
+      padding: 9px 16px; font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: opacity 0.15s;
+    }
+    button.btn:hover { opacity: 0.9; }
+    button.btn.secondary {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600;
+    }
+    button.btn.danger {
+      background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5);
+    }
+    button.btn.danger:hover { background: rgba(239, 68, 68, 0.28); }
+    button.btn.sm { padding: 5px 10px; font-size: 12px; }
+
+    .output {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-family: var(--mono); font-size: 12px;
+      white-space: pre-wrap; word-break: break-word; min-height: 76px; max-height: 360px; overflow: auto;
+    }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      font-size: 11px; font-weight: 700; font-family: var(--mono);
+      margin-right: 4px;
+    }
+    .b-AADHAAR { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .b-PAN { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .b-PHONE { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+    .b-UPI_ID { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .b-BANK_ACCOUNT { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+    .b-IFSC { background: rgba(236, 72, 153, 0.18); color: #f9a8d4; }
+    .b-CARD { background: rgba(34, 211, 238, 0.18); color: #67e8f9; }
+    .b-ok { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .b-warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .b-err { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    td.mono { font-family: var(--mono); }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 99;
+      background: var(--surface-2); border: 1px solid var(--accent);
+      color: var(--text); padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      display: none;
+    }
+    .toast.err { border-color: var(--danger); color: #fecaca; }
+    .mt { margin-top: 14px; }
+    .mb { margin-bottom: 10px; }
+    .meta-line { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">DS</div>
+        <div>
+          <h1>DPDP Shield Console</h1>
+          <p>DPDP Rules 2025 PII guardrail proxy · Zero raw PII leaves your boundary</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="pill"><span id="healthDot" class="dot"></span><span id="healthText">Checking…</span></span>
+        <span class="pill">Deadline: <strong>13 May 2027</strong></span>
+        <span class="pill">Max penalty: <strong>₹250 cr</strong></span>
+      </div>
+    </header>
+
+    <div class="auth-bar">
+      <label for="adminToken">ADMIN TOKEN</label>
+      <input id="adminToken" type="password" placeholder="Paste DPDP_ADMIN_TOKEN to unlock consent, masking, audit & erasure" />
+      <button class="btn sm" onclick="saveToken()">Unlock</button>
+      <button class="btn sm secondary" onclick="clearToken()">Clear</button>
+      <span id="authStatus" class="auth-status warn">Locked</span>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="scanner" onclick="switchTab('scanner')">1. PII Masking Lab</button>
+      <button class="tab-btn" data-tab="proxy" onclick="switchTab('proxy')">2. LLM Proxy Playground</button>
+      <button class="tab-btn" data-tab="consent" onclick="switchTab('consent')">3. Consent Manager</button>
+      <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">4. Audit &amp; Erasure</button>
+    </nav>
+
+    <!-- TAB 1: SCANNER -->
+    <section id="tab-scanner" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Test Hinglish Message</h2>
+          <p class="sub">Detect &amp; mask Aadhaar, PAN, phone, UPI ID, bank account, IFSC, and cards.</p>
+          <div class="chips">
+            <button class="chip" onclick="loadSample('kyc')">KYC Dump</button>
+            <button class="chip" onclick="loadSample('dev')">Devanagari Aadhaar</button>
+            <button class="chip" onclick="loadSample('trap')">UPI + Order Trap</button>
+            <button class="chip" onclick="loadSample('clean')">Hard Negative</button>
+          </div>
+          <label class="field" for="scanUser">User ID (vault tenant)</label>
+          <input id="scanUser" type="text" value="user_42" />
+          <label class="field" for="scanInput">Raw message</label>
+          <textarea id="scanInput">bhai mera pan ABCPE1234F, upi rahul@ybl, phone +91 98765 43210 aur aadhar 2345 6789 0124 hai</textarea>
+          <div class="checks">
+            <label><input type="checkbox" id="scanReversible" checked /> Reversible 128-bit vault tokens</label>
+          </div>
+          <div class="row tight">
+            <button class="btn" onclick="runMask()">Mask PII</button>
+            <button class="btn secondary" onclick="runUnmask()">Unmask Last Result</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Sanitized Output (Sent to LLM)</h2>
+          <p class="sub">Checksums verified via Verhoeff / Luhn and context disambiguation.</p>
+          <div id="scanOutput" class="output">Click "Mask PII" to inspect detection results.</div>
+          <div id="scanMeta" class="meta-line"></div>
+          <div id="scanTableWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LLM PROXY -->
+    <section id="tab-proxy" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Call LLM Through Proxy</h2>
+          <p class="sub">Auto-mints a signed <code>X-DPDP-User-Token</code> and checks consent before forwarding.</p>
+          <div class="row">
+            <div>
+              <label class="field" for="pxProvider">Provider</label>
+              <select id="pxProvider">
+                <option value="openai">OpenAI (/v1/chat/completions)</option>
+                <option value="anthropic">Anthropic (/v1/messages)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field" for="pxModel">Model</label>
+              <input id="pxModel" type="text" value="gpt-4o-mini" />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label class="field" for="pxUser">User ID</label>
+              <input id="pxUser" type="text" value="user_42" />
+            </div>
+            <div>
+              <label class="field" for="pxPurpose">Purpose</label>
+              <input id="pxPurpose" type="text" value="kyc_support" />
+            </div>
+          </div>
+          <label class="field" for="pxPrompt">User message</label>
+          <textarea id="pxPrompt">Sir mera pan ABCPE1234F hai aur refund amit@ybl pe bhej dena</textarea>
+          <label class="field" for="pxToolJson">Optional tool call JSON (tests recursive masking)</label>
+          <textarea id="pxToolJson" style="min-height:66px" placeholder='{"pan": "ABCPE1234F", "upi": "rahul@oksbi"}'></textarea>
+          <label class="field" for="pxApiKey">Optional upstream API key (used only if mock mode is OFF)</label>
+          <input id="pxApiKey" type="password" placeholder="sk-... (never saved)" />
+          <div class="checks">
+            <label><input type="checkbox" id="pxUnmask" checked /> Unmask response</label>
+            <label><input type="checkbox" id="pxStream" /> Send <code>stream: true</code> (expect 400)</label>
+          </div>
+          <button class="btn" onclick="runProxyCall()">Send Through DPDP Shield</button>
+        </div>
+
+        <div class="card">
+          <h2>Proxy Response</h2>
+          <p class="sub">Inspect status code, DPDP response headers, and masked/unmasked body.</p>
+          <div id="pxHeaders" class="meta-line mb"></div>
+          <div id="pxOutput" class="output">Waiting for request…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONSENT -->
+    <section id="tab-consent" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Grant Purpose-Scoped Consent</h2>
+          <p class="sub">Explicit processors are required — wildcard consent is disabled by default.</p>
+          <label class="field" for="cUser">User ID</label>
+          <input id="cUser" type="text" value="user_42" />
+          <div class="row">
+            <div>
+              <label class="field" for="cPurpose">Purpose</label>
+              <input id="cPurpose" type="text" value="kyc_support" />
+            </div>
+            <div>
+              <label class="field" for="cTtl">TTL (days)</label>
+              <input id="cTtl" type="number" min="1" value="365" />
+            </div>
+          </div>
+          <label class="field">Allowed LLM processors</label>
+          <div class="checks">
+            <label><input type="checkbox" id="cOpenAI" checked /> openai</label>
+            <label><input type="checkbox" id="cAnthropic" checked /> anthropic</label>
+          </div>
+          <button class="btn" onclick="grantConsent()">Grant Consent</button>
+          <div id="cGrantOut" class="output mt" style="min-height:60px"></div>
+        </div>
+
+        <div class="card">
+          <h2>Active &amp; Historical Consents</h2>
+          <p class="sub">Look up or revoke consents for any Data Principal.</p>
+          <div class="row">
+            <input id="cLookupUser" type="text" value="user_42" placeholder="User ID" />
+            <button class="btn secondary" style="flex:0 0 auto" onclick="loadConsents()">Load</button>
+          </div>
+          <div id="cListWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUDIT & ERASURE -->
+    <section id="tab-audit" class="panel">
+      <div class="grid-4">
+        <div class="kpi"><div class="label">Total Calls</div><div id="kCalls" class="value">—</div></div>
+        <div class="kpi"><div class="label">Blocked (No Consent)</div><div id="kBlocked" class="value">—</div></div>
+        <div class="kpi"><div class="label">PII Entities Masked</div><div id="kMasked" class="value">—</div></div>
+        <div class="kpi"><div class="label">Audit Chain + Anchor</div><div id="kChain" class="value">—</div></div>
+      </div>
+
+      <div class="grid-2 mb" style="margin-bottom:16px">
+        <div class="card">
+          <h2>One-Call Erasure (DPDP §12)</h2>
+          <p class="sub">Crypto-shreds DEK, deletes vault tokens, cache &amp; consents, unlinks audit salt, and issues a signed receipt.</p>
+          <div class="row">
+            <input id="eUser" type="text" value="user_42" placeholder="User ID to erase everywhere" />
+            <button class="btn danger" style="flex:0 0 auto" onclick="eraseUser()">Delete User Everywhere</button>
+          </div>
+          <div class="row tight mt">
+            <button class="btn secondary sm" onclick="retryOutbox()">Retry Pending Outbox</button>
+            <button class="btn secondary sm" onclick="loadReceipts()">Refresh Receipts</button>
+          </div>
+          <div id="eOut" class="output mt" style="min-height:90px">No erasure executed yet in this session.</div>
+        </div>
+
+        <div class="card">
+          <h2>Tamper-Evident Chain Verification</h2>
+          <p class="sub">Checks SHA-256 link integrity AND the external signed head anchor (catches tail truncation).</p>
+          <div class="row tight mb">
+            <button class="btn" onclick="verifyAudit()">Verify Chain &amp; Anchor</button>
+            <button class="btn secondary" onclick="refreshDashboard()">Refresh All Metrics</button>
+          </div>
+          <div id="verifyOut" class="output" style="min-height:110px">Click "Verify Chain &amp; Anchor".</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Recent Hash-Chained Audit Log</h2>
+        <p class="sub">Zero raw prompts or PII stored — only unlinkable commitments, purpose, processor, and counts.</p>
+        <div id="auditWrap"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const state = {
+      token: sessionStorage.getItem("dpdp_admin_token") || "",
+      lastMasked: "",
+      lastScanUser: "user_42"
+    };
+
+    function toast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = isErr ? "toast err" : "toast";
+      el.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function adminHeaders(extra = {}) {
+      const h = { "Content-Type": "application/json", ...extra };
+      if (state.token) h["Authorization"] = "Bearer " + state.token;
+      return h;
+    }
+
+    async function api(method, path, body = null, headers = null) {
+      const opts = { method, headers: headers || adminHeaders() };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(path, opts);
+      let data = {};
+      try { data = await res.json(); } catch {}
+      return { status: res.status, headers: res.headers, data };
+    }
+
+    function updateAuthUI(ok, msg) {
+      const el = document.getElementById("authStatus");
+      el.textContent = msg;
+      el.className = ok ? "auth-status ok" : "auth-status warn";
+    }
+
+    async function saveToken() {
+      state.token = document.getElementById("adminToken").value.trim();
+      if (!state.token) {
+        updateAuthUI(false, "Locked");
+        return;
+      }
+      sessionStorage.setItem("dpdp_admin_token", state.token);
+      const r = await api("GET", "/v1/metrics");
+      if (r.status === 200) {
+        updateAuthUI(true, "Unlocked");
+        toast("Admin session unlocked");
+        refreshDashboard();
+      } else {
+        updateAuthUI(false, "Invalid token (" + r.status + ")");
+        toast("Invalid admin token", true);
+      }
+    }
+
+    function clearToken() {
+      state.token = "";
+      sessionStorage.removeItem("dpdp_admin_token");
+      document.getElementById("adminToken").value = "";
+      updateAuthUI(false, "Locked");
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
+      if (name === "audit" && state.token) refreshDashboard();
+      if (name === "consent" && state.token) loadConsents();
+    }
+
+    function loadSample(kind) {
+      const samples = {
+        kyc: "Sir mera sab detail le lo — aadhar 2345 6789 0124, pan ABCPE1234F, whatsapp +91 98765 43210, upi rahul@ybl, bank a/c 50100123456789, ifsc HDFC 0001234",
+        dev: "Bro mere papa ka आधार नंबर २३४५ ६७८९ ०१२४ hai ekyc complete kro",
+        trap: "mera gpay 9876501234@ybl hai par order id 9876543210 cancel krna hai email support@gmail.com",
+        clean: "bhai order id 9876543210 aur UTR 412345678901 invoice #123456789012 check karo DPDP deadline 13 May 2027"
+      };
+      document.getElementById("scanInput").value = samples[kind] || "";
+    }
+
+    async function runMask() {
+      const userId = document.getElementById("scanUser").value.trim() || "user_42";
+      const text = document.getElementById("scanInput").value;
+      const reversible = document.getElementById("scanReversible").checked;
+      const t0 = performance.now();
+      const r = await api("POST", "/v1/shield/mask", { user_id: userId, text, reversible });
+      const ms = (performance.now() - t0).toFixed(1);
+      if (r.status !== 200) {
+        document.getElementById("scanOutput").textContent = JSON.stringify(r.data, null, 2);
+        toast("Unlock with admin token first (" + r.status + ")", true);
+        return;
+      }
+      state.lastMasked = r.data.masked_text;
+      state.lastScanUser = userId;
+      document.getElementById("scanOutput").textContent = r.data.masked_text;
+      document.getElementById("scanMeta").innerHTML =
+        `<span>Detected: <strong>${r.data.matches.length}</strong></span>` +
+        `<span>Round-trip: <strong>${ms} ms</strong></span>`;
+
+      if (!r.data.matches.length) {
+        document.getElementById("scanTableWrap").innerHTML = `<p class="meta-line">No PII detected — safe to forward.</p>`;
+        return;
+      }
+      const rows = r.data.matches.map(m =>
+        `<tr><td><span class="badge b-${escapeHtml(m.entity_type)}">${escapeHtml(m.entity_type)}</span></td>` +
+        `<td class="mono">${m.start}..${m.end}</td><td>${Math.round(m.confidence * 100)}%</td><td class="mono">${escapeHtml(m.validator)}</td></tr>`
+      ).join("");
+      document.getElementById("scanTableWrap").innerHTML =
+        `<table><thead><tr><th>Entity</th><th>Span</th><th>Conf</th><th>Validator</th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    async function runUnmask() {
+      if (!state.lastMasked) { toast("Run Mask PII first", true); return; }
+      const r = await api("POST", "/v1/shield/unmask", { user_id: state.lastScanUser, text: state.lastMasked });
+      if (r.status !== 200) {
+        toast("Unmask failed (" + r.status + ")", true);
+        return;
+      }
+      document.getElementById("scanOutput").textContent =
+        "UNMASKED FOR " + state.lastScanUser + ":\n\n" + r.data.unmasked_text;
+    }
+
+    async function runProxyCall() {
+      const provider = document.getElementById("pxProvider").value;
+      const model = document.getElementById("pxModel").value.trim() || "gpt-4o-mini";
+      const userId = document.getElementById("pxUser").value.trim();
+      const purpose = document.getElementById("pxPurpose").value.trim();
+      const prompt = document.getElementById("pxPrompt").value;
+      const toolRaw = document.getElementById("pxToolJson").value.trim();
+      const apiKey = document.getElementById("pxApiKey").value.trim();
+      const unmask = document.getElementById("pxUnmask").checked;
+      const stream = document.getElementById("pxStream").checked;
+
+      // Mint short-lived signed user token via admin endpoint.
+      const tokRes = await api("POST", "/v1/auth/sign-user", { user_id: userId, purpose, ttl_s: 300 });
+      if (tokRes.status !== 200) {
+        document.getElementById("pxOutput").textContent = JSON.stringify(tokRes.data, null, 2);
+        toast("Unlock admin token to mint signed user tokens", true);
+        return;
+      }
+
+      const endpoint = provider === "anthropic" ? "/v1/messages" : "/v1/chat/completions";
+      const payload = { model, stream, messages: [{ role: "user", content: prompt }] };
+      if (toolRaw) {
+        if (provider === "openai") {
+          payload.messages.unshift({
+            role: "assistant",
+            content: null,
+            tool_calls: [{ id: "call_demo", type: "function", function: { name: "kyc_lookup", arguments: toolRaw } }]
+          });
+        } else {
+          try {
+            payload.messages.unshift({
+              role: "assistant",
+              content: [{ type: "tool_use", id: "tu_demo", name: "kyc_lookup", input: JSON.parse(toolRaw) }]
+            });
+          } catch {
+            toast("Tool call JSON must be valid JSON for Anthropic", true);
+            return;
+          }
+        }
+      }
+
+      const hdrs = {
+        "Content-Type": "application/json",
+        "X-DPDP-User-Token": tokRes.data.token,
+        "X-DPDP-Purpose": purpose,
+        "X-DPDP-Unmask-Response": unmask ? "true" : "false"
+      };
+      if (apiKey) {
+        if (provider === "anthropic") hdrs["x-api-key"] = apiKey;
+        else hdrs["Authorization"] = "Bearer " + apiKey;
+      }
+
+      const r = await api("POST", endpoint, payload, hdrs);
+      const badgeCls = r.status < 300 ? "b-ok" : (r.status < 500 ? "b-warn" : "b-err");
+      document.getElementById("pxHeaders").innerHTML =
+        `<span class="badge ${badgeCls}">HTTP ${r.status}</span>` +
+        `<span>Request-Id: <code>${escapeHtml(r.headers.get("x-dpdp-request-id") || "—")}</code></span>` +
+        `<span>Masked: <strong>${escapeHtml(r.headers.get("x-dpdp-masked-count") || "0")}</strong></span>` +
+        `<span>Audit Seq: <strong>${escapeHtml(r.headers.get("x-dpdp-audit-seq") || "—")}</strong></span>`;
+      document.getElementById("pxOutput").textContent = JSON.stringify(r.data, null, 2);
+    }
+
+    async function grantConsent() {
+      const userId = document.getElementById("cUser").value.trim();
+      const purpose = document.getElementById("cPurpose").value.trim();
+      const ttl = parseInt(document.getElementById("cTtl").value, 10);
+      const procs = [];
+      if (document.getElementById("cOpenAI").checked) procs.push("openai");
+      if (document.getElementById("cAnthropic").checked) procs.push("anthropic");
+
+      const r = await api("POST", "/v1/consents", {
+        user_id: userId, purpose, allowed_processors: procs, ttl_days: ttl
+      });
+      document.getElementById("cGrantOut").textContent = JSON.stringify(r.data, null, 2);
+      if (r.status === 201) {
+        toast("Consent granted");
+        document.getElementById("cLookupUser").value = userId;
+        loadConsents();
+      } else {
+        toast(r.data.detail || "Consent error", true);
+      }
+    }
+
+    async function loadConsents() {
+      const userId = document.getElementById("cLookupUser").value.trim();
+      if (!userId) return;
+      const r = await api("GET", "/v1/consents/" + encodeURIComponent(userId));
+      if (r.status !== 200) {
+        document.getElementById("cListWrap").innerHTML = `<p class="meta-line">Unlock admin token to view consents.</p>`;
+        return;
+      }
+      const list = r.data.consents || [];
+      if (!list.length) {
+        document.getElementById("cListWrap").innerHTML = `<p class="meta-line">No consents found for ${escapeHtml(userId)}.</p>`;
+        return;
+      }
+      const rows = list.map(c =>
+        `<tr><td class="mono">${escapeHtml(c.purpose)}</td>` +
+        `<td class="mono">${escapeHtml((c.allowed_processors || []).join(", "))}</td>` +
+        `<td><span class="badge ${c.status === "granted" ? "b-ok" : "b-err"}">${escapeHtml(c.status)}</span></td>` +
+        `<td>${c.status === "granted" ? `<button class="btn danger sm" onclick="revokeConsent('${escapeHtml(userId)}','${escapeHtml(c.consent_id)}')">Revoke</button>` : "—"}</td></tr>`
+      ).join("");
+      document.getElementById("cListWrap").innerHTML =
+        `<table><thead><tr><th>Purpose</th><th>Processors</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    async function revokeConsent(userId, consentId) {
+      const r = await api("POST", "/v1/consents/revoke", { user_id: userId, consent_id: consentId });
+      if (r.status === 200) { toast("Consent revoked"); loadConsents(); }
+    }
+
+    async function verifyAudit() {
+      const r = await api("GET", "/v1/audit/verify");
+      document.getElementById("verifyOut").textContent = JSON.stringify(r.data, null, 2);
+      const el = document.getElementById("kChain");
+      if (r.status === 200 && r.data.valid) {
+        el.textContent = r.data.anchor_checked ? "VALID (anchored)" : "VALID";
+        el.className = "value ok";
+      } else {
+        el.textContent = r.data.reason || "INVALID";
+        el.className = "value err";
+      }
+    }
+
+    async function eraseUser() {
+      const userId = document.getElementById("eUser").value.trim();
+      if (!userId) return;
+      if (!confirm(`Erase ALL data for "${userId}" everywhere? This shreds their DEK permanently.`)) return;
+      const r = await api("DELETE", "/v1/users/" + encodeURIComponent(userId));
+      document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
+      toast(r.status === 200 ? "User erased & receipt signed" : (r.status === 202 ? "Partial erasure queued in outbox" : "Erasure failed"), r.status >= 400);
+      refreshDashboard();
+    }
+
+    async function retryOutbox() {
+      const r = await api("POST", "/v1/erasure/retry", {});
+      document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
+      toast("Outbox retry complete");
+    }
+
+    async function loadReceipts() {
+      const r = await api("GET", "/v1/erasure/receipts?limit=10");
+      document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
+    }
+
+    async function refreshDashboard() {
+      const [m, a, v] = await Promise.all([
+        api("GET", "/v1/metrics"),
+        api("GET", "/v1/audit?limit=30"),
+        api("GET", "/v1/audit/verify")
+      ]);
+      if (m.status === 200) {
+        document.getElementById("kCalls").textContent = m.data.requests_total;
+        document.getElementById("kBlocked").textContent = m.data.consent_blocked_total;
+        document.getElementById("kMasked").textContent = m.data.pii_masked_total;
+      }
+      if (v.status === 200) {
+        const el = document.getElementById("kChain");
+        el.textContent = v.data.valid ? (v.data.anchor_checked ? "VALID ✓" : "VALID") : "TAMPERED ✗";
+        el.className = v.data.valid ? "value ok" : "value err";
+        document.getElementById("verifyOut").textContent = JSON.stringify(v.data, null, 2);
+      }
+      if (a.status === 200) {
+        const entries = a.data.entries || [];
+        if (!entries.length) {
+          document.getElementById("auditWrap").innerHTML = `<p class="meta-line">No audit entries yet.</p>`;
+          return;
+        }
+        const rows = entries.map(e =>
+          `<tr><td class="mono">#${e.seq}</td><td class="mono">${escapeHtml(e.purpose)}</td>` +
+          `<td class="mono">${escapeHtml(e.processor)}</td><td>${escapeHtml(e.action)}</td>` +
+          `<td>${e.total_masked}</td><td class="mono">${e.latency_ms}ms</td>` +
+          `<td class="mono">${escapeHtml((e.entry_hash || "").slice(0, 12))}…</td></tr>`
+        ).join("");
+        document.getElementById("auditWrap").innerHTML =
+          `<table><thead><tr><th>Seq</th><th>Purpose</th><th>Processor</th><th>Action</th><th>Masked</th><th>Overhead</th><th>Chain Hash</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+    }
+
+    async function boot() {
+      try {
+        const r = await fetch("/health");
+        if (r.ok) {
+          document.getElementById("healthDot").className = "dot ok";
+          document.getElementById("healthText").textContent = "Proxy Online";
+        } else {
+          throw new Error();
+        }
+      } catch {
+        document.getElementById("healthDot").className = "dot err";
+        document.getElementById("healthText").textContent = "Offline";
+      }
+      if (state.token) {
+        document.getElementById("adminToken").value = state.token;
+        saveToken();
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>

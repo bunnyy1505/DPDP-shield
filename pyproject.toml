@@ -32,3 +32,6 @@ dpdp-shield = "dpdp_shield.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+dpdp_shield = ["static/*.html", "py.typed"]
