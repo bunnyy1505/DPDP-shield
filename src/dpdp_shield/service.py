@@ -43,22 +43,26 @@ class ShieldService:
     def __init__(self, config: ShieldConfig) -> None:
         self.config = config
         self.db = ShieldDatabase(self.config.db_path)
-        self.detector = PIIDetector(min_confidence=self.config.min_confidence)
-        self.vault = TokenVault(self.db, self.config.master_key, self.detector)
-        self.consents = ConsentRegistry(
-            self.db,
-            self.config.master_key,
-            default_ttl_days=self.config.default_consent_ttl_days,
-            allow_wildcard=self.config.allow_wildcard_consent,
-        )
-        self.audit = AuditLogger(
-            self.db,
-            self.config.master_key,
-            anchor_path=self.config.audit_anchor_path,
-        )
-        self.erasure = ErasureManager(
-            self.db, self.config.master_key, self.vault, self.consents, self.audit
-        )
+        try:
+            self.detector = PIIDetector(min_confidence=self.config.min_confidence)
+            self.vault = TokenVault(self.db, self.config.master_key, self.detector)
+            self.consents = ConsentRegistry(
+                self.db,
+                self.config.master_key,
+                default_ttl_days=self.config.default_consent_ttl_days,
+                allow_wildcard=self.config.allow_wildcard_consent,
+            )
+            self.audit = AuditLogger(
+                self.db,
+                self.config.master_key,
+                anchor_path=self.config.audit_anchor_path,
+            )
+            self.erasure = ErasureManager(
+                self.db, self.config.master_key, self.vault, self.consents, self.audit
+            )
+        except Exception:
+            self.db.close()
+            raise
         self._metrics_lock = threading.Lock()
         self._requests_total = 0
         self._consent_blocked_total = 0

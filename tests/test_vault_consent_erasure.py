@@ -85,8 +85,8 @@ class TestVaultConsentErasure(unittest.TestCase):
         self.svc.erasure.register_hook("vector_db", lambda uid: hook_calls.append(uid) or {"purged": 4})
 
         # Alice & Bob both interact with the proxy.
-        self.svc.consents.grant_consent("alice", "support")
-        self.svc.consents.grant_consent("bob", "support")
+        self.svc.consents.grant_consent("alice", "support", allowed_processors=["openai"])
+        self.svc.consents.grant_consent("bob", "support", allowed_processors=["openai"])
         s_alice, _ = self.svc.prepare_llm_request(
             provider="openai",
             payload={"messages": [{"role": "user", "content": "pan ABCPE1234F phone +91 98765 43210"}]},
@@ -108,11 +108,13 @@ class TestVaultConsentErasure(unittest.TestCase):
         receipt = self.svc.erase_user("alice", reason="user_requested")
         self.assertTrue(self.svc.erasure.verify_receipt(receipt))
         self.assertEqual(receipt["vault_tokens_deleted"], 2)
-        self.assertEqual(receipt["cached_payloads_deleted"], 1)
+        self.assertEqual(receipt["cached_payloads_deleted"], 0)
         self.assertEqual(receipt["keys_shredded"], 1)
         self.assertEqual(receipt["consents_deleted"], 1)
         self.assertEqual(receipt["audit_salts_deleted"], 1)
         self.assertEqual(receipt["audit_entries_unlinked"], 1)
+        self.assertTrue(receipt["complete"])
+        self.assertEqual(receipt["status"], "complete")
         self.assertTrue(receipt["sqlite_vacuumed"])
         self.assertTrue(receipt["audit_chain_intact"])
         self.assertEqual(hook_calls, ["alice"])

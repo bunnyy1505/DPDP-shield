@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from dpdp_shield.auth import sign_user_token
 from dpdp_shield.config import ShieldConfig
 from dpdp_shield.proxy import create_server
 from dpdp_shield.validators import compute_verhoeff_check_digit
@@ -21,12 +22,22 @@ from dpdp_shield.validators import compute_verhoeff_check_digit
 class TestProxyEndToEnd(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
+        self.admin_token = "test-admin-secret-token"
         cfg = ShieldConfig(
             db_path=Path(self._tmp.name) / "proxy.db",
             master_key=secrets.token_bytes(32),
             host="127.0.0.1",
             port=0,  # ephemeral free port
             use_mock_upstream=True,
+            admin_token=self.admin_token,
+            require_admin_auth=True,
+            require_signed_user_token=True,
+            audit_anchor_path=Path(self._tmp.name) / "proxy.audit.anchor",
+        )
+        self.cfg = cfg
+        self.admin_hdrs = {"Authorization": f"Bearer {self.admin_token}"}
+        self.user_tok = sign_user_token(
+            cfg.effective_user_token_secret, "user_x", purpose="kyc_check"
         )
         self.server, self.service = create_server(cfg)
         self.port = self.server.server_address[1]
@@ -69,16 +80,17 @@ class TestProxyEndToEnd(unittest.TestCase):
             "POST",
             "/v1/chat/completions",
             {"model": "gpt-4o-mini", "messages": [{"role": "user", "content": f"aadhar {aadh}"}]},
-            headers={"X-DPDP-User-Id": "user_x", "X-DPDP-Purpose": "kyc_check"},
+            headers={"X-DPDP-User-Token": self.user_tok, "X-DPDP-Purpose": "kyc_check"},
         )
         self.assertEqual(st, 403)
         self.assertEqual(body["error"], "consent_required")
 
-        # 3. Grant consent.
+        # 3. Grant consent (requires admin auth).
         st, cns, _ = self._req(
             "POST",
             "/v1/consents",
             {"user_id": "user_x", "purpose": "kyc_check", "allowed_processors": ["openai", "anthropic"]},
+            headers=self.admin_hdrs,
         )
         self.assertEqual(st, 201)
         self.assertIn("consent_id", cns)
@@ -97,7 +109,7 @@ class TestProxyEndToEnd(unittest.TestCase):
                 ],
             },
             headers={
-                "X-DPDP-User-Id": "user_x",
+                "X-DPDP-User-Token": self.user_tok,
                 "X-DPDP-Purpose": "kyc_check",
                 "X-DPDP-Unmask-Response": "false",
             },
@@ -123,26 +135,28 @@ class TestProxyEndToEnd(unittest.TestCase):
                     }
                 ],
             },
-            headers={"X-DPDP-User-Id": "user_x", "X-DPDP-Purpose": "kyc_check"},
+            headers={"X-DPDP-User-Token": self.user_tok, "X-DPDP-Purpose": "kyc_check"},
         )
         self.assertEqual(st, 200)
         self.assertEqual(hdrs["x-dpdp-masked-count"], "1")
         self.assertIn("+91 98765 43210", resp["content"][0]["text"])
 
-        # 6. Audit chain intact.
-        st, audit_v, _ = self._req("GET", "/v1/audit/verify")
+        # 6. Audit chain intact (including anchor check).
+        st, audit_v, _ = self._req("GET", "/v1/audit/verify", headers=self.admin_hdrs)
         self.assertEqual(st, 200)
         self.assertTrue(audit_v["valid"])
+        self.assertTrue(audit_v["anchor_checked"])
         self.assertEqual(audit_v["entries_checked"], 3)
 
         # 7. One-call erasure.
-        st, receipt, _ = self._req("DELETE", "/v1/users/user_x")
+        st, receipt, _ = self._req("DELETE", "/v1/users/user_x", headers=self.admin_hdrs)
         self.assertEqual(st, 200)
+        self.assertTrue(receipt["complete"])
         self.assertGreaterEqual(receipt["vault_tokens_deleted"], 4)
         self.assertTrue(receipt["audit_chain_intact"])
 
         # 8. Metrics populated.
-        st, metrics, _ = self._req("GET", "/v1/metrics")
+        st, metrics, _ = self._req("GET", "/v1/metrics", headers=self.admin_hdrs)
         self.assertEqual(st, 200)
         self.assertEqual(metrics["requests_total"], 3)
         self.assertEqual(metrics["consent_blocked_total"], 1)
