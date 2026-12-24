@@ -5,8 +5,8 @@
 - **Micro Precision**: **100.0%**
 - **Micro F1**: **100.0%**
 - **Hard-Negative False-Positive Rate**: **0/25 (0.0%)**
-- **Latency**: p50 `0.0999 ms` | p95 `0.4057 ms` | p99 `0.7387 ms`
-- **Sustained Throughput**: `6951.6 msg/sec` (pure Python 3.12 stdlib, single thread)
+- **Latency**: p50 `0.0417 ms` | p95 `0.1028 ms` | p99 `0.3354 ms`
+- **Sustained Throughput**: `19053.2 msg/sec` (pure Python 3.12 stdlib, single thread)
 
 ## Per-Entity Results
 

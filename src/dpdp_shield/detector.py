@@ -464,10 +464,13 @@ class PIIDetector:
 
                 # Payment card check (13-19 digits + Luhn + IIN or explicit card cue).
                 if CARD in enabled and 13 <= n_dig <= 19 and luhn_check(digits):
-                    has_card_ctx = _CARD_CUE_RE.search(ctx) is not None
+                    has_pref_card = _CARD_CUE_RE.search(pref) is not None
+                    has_card_ctx = has_pref_card or (
+                        not has_pref_bank and (_CARD_CUE_RE.search(ctx) is not None)
+                    )
                     is_card_iin = _CARD_IIN_RE.match(digits) is not None
                     # Never let a coincidental Luhn pass steal an explicitly labeled bank account.
-                    if has_card_ctx or (is_card_iin and not has_pref_bank and not is_neg):
+                    if has_pref_card or (not has_pref_bank and (has_card_ctx or (is_card_iin and not is_neg))):
                         conf = 0.97 if has_card_ctx else 0.88
                         if conf >= min_conf:
                             os_, oe_ = _map_span(s, e, idx_map, orig_len)
