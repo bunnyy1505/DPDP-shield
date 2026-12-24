@@ -10,12 +10,14 @@ Under India's **Digital Personal Data Protection (DPDP) Rules 2025** (18-month c
 
 ## Key Features
 
-- **Drop-in LLM Proxy** (`POST /v1/chat/completions` & `POST /v1/messages`) — works with OpenAI, Anthropic Claude, and any OpenAI-compatible server (vLLM, Ollama, Groq, OpenRouter). Intentionally strips `X-DPDP-*` headers so even internal user IDs never leak upstream.
-- **High-Speed Hinglish PII Detection** — detects & masks **Aadhaar** (Verhoeff checksum), **PAN** (ITD entity validation), **Indian Phone** (`+91`/`0`/grouped/`4-3-3`), **UPI ID** (85+ NPCI/bank handles, email-safe), **Bank Account** (context-aware 9–18 digits), **IFSC** (known bank prefixes + spaced tolerance), and **Payment Cards** (Luhn + IIN). Handles Devanagari digits (`०-९`), zero-width obfuscation, lowercase typos, and Hinglish cue words (`khata`, `adhar`, `bhej do`, `nmbr`).
-- **Reversible Per-User Token Vault** — deterministic per-user tokens (`<PAN_A1B2C3D4>`) preserve multi-turn LLM reasoning with strict cross-user isolation. Envelope-encrypted using per-user 256-bit DEKs (`AES-256-GCM` with `[crypto]` extra, or pure-stdlib `HMAC-SHA256-CTR-ETM`).
-- **Consent Registry & Hash-Chained Audit Log** — blocks LLM calls with `403` when consent is missing, expired, revoked, or scoped to a different purpose/processor. Every call appends a PII-free record to a SHA-256 hash chain verifiable via `GET /v1/audit/verify`.
-- **One-Call Erasure (`DELETE /v1/users/{user_id}`)** — crypto-shreds the user's DEK, deletes all vault tokens & cached payloads (`PRAGMA secure_delete = ON` + `VACUUM`), deletes consent rows, fires downstream erasure hooks (vector DB / caches), and unlinks the user from historical audit logs by deleting their `audit_salt` — **keeping the SHA-256 hash chain 100% verifiable after erasure**. Returns an HMAC-signed, PII-free erasure receipt.
-- **Zero Mandatory Dependencies** — pure Python 3.12 stdlib core; optional extras for `cryptography` and `fastapi`.
+- **Drop-in LLM Proxy** (`POST /v1/chat/completions` & `POST /v1/messages`) — works with OpenAI, Anthropic Claude, and any OpenAI-compatible server (vLLM, Ollama, Groq, OpenRouter) with keep-alive connection pooling, bounded concurrency (`503` backpressure), and server-only mock mode (`X-DPDP-Mock` is ignored). Intentionally strips `X-DPDP-*` headers upstream; `stream: true` is rejected cleanly with `400`.
+- **Full-Payload Recursive Masking & Unmasking** — recursively masks and restores every string in the JSON payload including `messages[].content`, OpenAI `tool_calls[].function.arguments` (JSON-aware), Anthropic `tool_use.input`, `tools`, `metadata`, and pseudonymizes OpenAI's `user` field while skipping binary `data:` base64 image blobs.
+- **High-Speed Hinglish PII Detection** — detects & masks **Aadhaar** (Verhoeff), **PAN** (ITD entity codes), **Indian Phone** (`+91`/`0`/grouped/`4-3-3`), **UPI ID** (85+ NPCI/bank handles, email-safe), **Bank Account** (context-aware 9–18 digits), **IFSC** (known bank prefixes + spaced tolerance), and **Payment Cards** (Luhn + Visa/MC/Amex/RuPay/Maestro IIN).
+- **128-Bit Reversible Per-User Token Vault** — deterministic 128-bit tokens (`<PAN_32HEX>`) with explicit collision detection, strict cross-user isolation, and fail-fast master key fingerprint verification (`AES-256-GCM` with `[crypto]` extra, or pure-stdlib `HMAC-SHA256-CTR-ETM`).
+- **Authenticated Control Plane & Signed User Tokens** — admin bearer auth (`DPDP_ADMIN_TOKEN`) protects consent, unmask, audit, cache, metrics, and erasure routes; proxy routes verify short-lived HMAC-signed `X-DPDP-User-Token` claims (`sub`, `purpose`, `exp`).
+- **Purpose-Scoped Consent & Anchored Audit Log** — requires explicit `allowed_processors` (no silent wildcard), blocks unauthorized calls with `403`, and persists an external signed head anchor (`*.audit.anchor`) to detect **tail truncation** as well as edits/deletions while remaining verifiable after user erasure.
+- **One-Call Erasure with Encrypted Outbox (`DELETE /v1/users/{user_id}`)** — fails loudly on mismatched master keys, shreds DEKs & tokens, runs `VACUUM` off-lock, tracks failed downstream hooks in an encrypted retry outbox (`202` + `complete: false` until `POST /v1/erasure/retry` completes), and returns an HMAC-signed, PII-free receipt.
+- **Zero Mandatory Dependencies** — pure Python 3.12 stdlib core; optional extras for `cryptography` and `fastapi` (now at route parity).
 
 ---
 
@@ -41,16 +43,20 @@ flowchart LR
 
 ## Benchmark Summary
 
-Evaluated on `eval/hinglish_300.jsonl` — **300 messy Hinglish messages** containing **380 synthetic PII entities** (generated with valid synthetic Verhoeff/Luhn checksums; zero real people's data) plus **25 hard-negative trap messages** (order IDs, UTRs, invoices, regular emails, OTPs, dates).
+Evaluated honestly across **four splits** plus **end-to-end HTTP proxy latency** (auth + consent + recursive mask + vault + SQLite WAL + signed audit anchor + mock LLM + unmask):
 
-| Stage | Micro Recall | Micro Precision | Micro F1 | Hard-Neg FP Rate | p50 Latency | Throughput |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Initial baseline | 96.32% | 99.73% | 97.99% | 0/25 (0.0%) | 0.109 ms | 7,419 msg/s |
-| After tuning + fast paths | **100.00%** | **100.00%** | **100.00%** | **0/25 (0.0%)** | **0.042 ms** | **19,053 msg/s** |
+| Split | Messages | Entities | Recall | Precision | F1 | Neg FP Rate | p50 Latency | Throughput |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Synthetic Train (`seed=20270513`) | 300 | 380 | 100.00% | 100.00% | 100.00% | 0/25 | `0.0904 ms` | `8,525 msg/s` |
+| Held-Out Synthetic (`seed=99999991`) | 300 | 380 | 100.00% | 100.00% | 100.00% | 0/25 | `0.0876 ms` | `6,915 msg/s` |
+| Hand-Written Adversarial Hinglish | 20 | 28 | 100.00% | 100.00% | 100.00% | 0/1 | `0.1253 ms` | `7,404 msg/s` |
+| Benign Indian Prose Corpus | 20 | 0 | 100.00% | 100.00% | 100.00% | 0/20 | `0.0646 ms` | `12,952 msg/s` |
 
-See full per-entity breakdown in [benchmarks/BENCHMARK.md](benchmarks/BENCHMARK.md).
+- **End-to-End HTTP Proxy Latency (n=50 keep-alive calls)**: p50 `8.336 ms` | p95 `9.837 ms` | p99 `11.713 ms`.
 
-> **Honest note on scope:** The 100% score is measured on our reproducible synthetic Hinglish benchmark (`seed=20270513`). Unseen real-world traffic may include phonetic numbers written in words (*"nau aath saat..."*), completely unlabeled bank account digits with no nearby bank/IFSC context, or novel non-standard UPI handles. Combine DPDP Shield with an optional secondary NER check if your risk profile requires catching free-form names/addresses.
+See full report in [benchmarks/BENCHMARK.md](benchmarks/BENCHMARK.md).
+
+> **Honest note on scope:** Unseen real-world traffic may still include phonetic numbers written in words (*"nau aath saat..."*), completely unlabeled bank account digits with no nearby bank/IFSC context, or novel non-standard UPI handles. Combine DPDP Shield with an optional secondary NER check if your risk profile requires catching free-form names/addresses.
 
 ---
 
@@ -59,43 +65,48 @@ See full per-entity breakdown in [benchmarks/BENCHMARK.md](benchmarks/BENCHMARK.
 Requires **Python 3.11+**.
 
 ```bash
-# Run the test suite
+# Run the test suite (27 tests)
 python -m unittest discover -s tests -v
 
-# Regenerate the 300-message Hinglish set & run benchmarks
-python eval/generate_dataset.py
+# Run multi-split & end-to-end proxy benchmarks
 python eval/run_eval.py
 
-# Quick CLI scan
-python -m dpdp_shield.cli scan "bhai mera pan ABCPE1234F aur upi rahul@ybl h"
+# Generate a persistent 256-bit master key (mode 0600)
+python -m dpdp_shield.cli init-key --out data/master.key
 
-# Start the proxy server with built-in mock LLM (no API key needed)
+# Start the hardened proxy (requires master key + admin token)
+export DPDP_MASTER_KEY_FILE=data/master.key
+export DPDP_ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(24))')"
 python -m dpdp_shield.cli serve --mock --port 8080
 ```
 
-> On Windows PowerShell, set `PYTHONPATH=src` if running `python -m dpdp_shield.cli` without `pip install -e .`.
+> On Windows PowerShell, set `$env:PYTHONPATH="src"` if running `python -m dpdp_shield.cli` without `pip install -e .`.
 
 ### API Walkthrough
 
 ```bash
-# 1. Grant purpose-scoped consent
+# 1. Grant purpose-scoped consent (explicit processors required; admin auth required)
 curl -X POST http://127.0.0.1:8080/v1/consents \
+  -H "Authorization: Bearer $DPDP_ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"user_id":"user_42","purpose":"kyc_support","allowed_processors":["openai","anthropic"]}'
 
-# 2. Call OpenAI-compatible proxy endpoint
+# 2. Mint a short-lived signed user-context token on your backend
+USER_TOKEN=$(python -m dpdp_shield.cli sign-user user_42 --purpose kyc_support)
+
+# 3. Call OpenAI-compatible proxy endpoint (stream=true is rejected with 400)
 curl -X POST http://127.0.0.1:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "X-DPDP-User-Id: user_42" \
+  -H "X-DPDP-User-Token: $USER_TOKEN" \
   -H "X-DPDP-Purpose: kyc_support" \
   -H "Authorization: Bearer $OPENAI_API_KEY" \
   -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"bhai pan ABCPE1234F aur upi amit@ybl check kr"}]}'
 
-# 3. Verify tamper-evident audit hash chain
-curl http://127.0.0.1:8080/v1/audit/verify
+# 4. Verify tamper-evident audit hash chain + external head anchor
+curl -H "Authorization: Bearer $DPDP_ADMIN_TOKEN" http://127.0.0.1:8080/v1/audit/verify
 
-# 4. One-call Right to Erasure (delete user_42 everywhere)
-curl -X DELETE http://127.0.0.1:8080/v1/users/user_42
+# 5. One-call Right to Erasure (200 complete, or 202 partial_pending with outbox retry)
+curl -X DELETE -H "Authorization: Bearer $DPDP_ADMIN_TOKEN" http://127.0.0.1:8080/v1/users/user_42
 ```
 
 ### Optional Extras
