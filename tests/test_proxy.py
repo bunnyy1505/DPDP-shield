@@ -76,7 +76,9 @@ class TestProxyEndToEnd(unittest.TestCase):
                 r = conn.getresponse()
                 html = r.read().decode("utf-8")
                 self.assertEqual(r.status, 200)
-                self.assertIn("DPDP Shield Console", html)
+                self.assertIn("DPDP Shield — Console", html)
+                self.assertNotIn("13 May 2027", html)
+                self.assertNotIn("250 cr", html)
                 self.assertNotIn(self.admin_token, html)
         finally:
             conn.close()
