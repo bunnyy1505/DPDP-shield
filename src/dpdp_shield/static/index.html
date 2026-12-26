@@ -554,6 +554,60 @@
       margin: 0 0 6px;
     }
 
+    .confirm-bar {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      font-size: 12.5px;
+      color: var(--danger-fg);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .confirm-bar.open { display: flex; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: var(--modal-backdrop);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 { font-size: 14px; font-weight: 600; }
+    .modal-body { padding: 16px 18px; }
+    .modal-body p { font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
     @media (max-width: 900px) {
       .app { grid-template-columns: 1fr; }
       aside.sidebar {
@@ -611,12 +665,12 @@
           <span class="status-left"><span id="healthDot" class="dot"></span><span id="healthText">Checking</span></span>
           <span class="tag" id="modeTag">HTTP</span>
         </div>
-        <div class="session-card" onclick="focusTokenInput()">
+        <div class="session-card" onclick="openAuthModal()">
           <div class="session-meta">
             <span id="authDot" class="dot warn"></span>
             <span id="authStatus" class="session-title">Locked</span>
           </div>
-          <span class="session-action">Admin</span>
+          <span class="session-action">Manage</span>
         </div>
       </div>
     </aside>
@@ -637,13 +691,6 @@
       </header>
 
       <main class="content">
-        <div class="auth-strip">
-          <label for="adminToken">Admin Token</label>
-          <input id="adminToken" type="password" placeholder="Paste DPDP_ADMIN_TOKEN to unlock admin endpoints" />
-          <button class="btn sm" onclick="saveToken()">Unlock</button>
-          <button class="btn sm ghost" onclick="clearToken()">Clear</button>
-        </div>
-
         <!-- PANEL 1: SCANNER -->
         <section id="tab-scanner" class="panel active">
           <div class="grid-2">
@@ -830,11 +877,19 @@
               <div class="card-body">
                 <div class="row">
                   <input id="eUser" type="text" value="user_42" placeholder="User ID" />
-                  <button class="btn danger" style="flex:0 0 auto" onclick="eraseUser()">Erase User</button>
+                  <button class="btn danger" style="flex:0 0 auto" onclick="requestEraseConfirm()">Erase User</button>
+                </div>
+                <div id="eraseConfirm" class="confirm-bar">
+                  <span id="eraseConfirmText">Permanently shred DEK and erase user?</span>
+                  <div class="row tight">
+                    <button class="btn ghost sm" onclick="cancelEraseConfirm()">Cancel</button>
+                    <button class="btn danger sm" onclick="confirmEraseUser()">Confirm Erase</button>
+                  </div>
                 </div>
                 <div class="row tight mt">
                   <button class="btn secondary sm" onclick="retryOutbox()">Retry Outbox</button>
                   <button class="btn secondary sm" onclick="loadReceipts()">Receipts</button>
+                  <button class="btn ghost sm" onclick="copyTextFrom('eOut', 'Erasure JSON copied')">Copy JSON</button>
                 </div>
                 <div id="eOut" class="output mt" style="min-height:92px">No erasure executed in this session.</div>
               </div>
@@ -863,6 +918,7 @@
                 <h2>Audit Log</h2>
                 <p>PII-free entries storing purpose, processor, masked counts, and chain hash.</p>
               </div>
+              <input id="auditFilter" type="text" placeholder="Filter by purpose, processor, action…" style="max-width:260px" oninput="renderAuditTable()" />
             </div>
             <div class="card-body">
               <div id="auditWrap"><div class="empty-state">Unlock admin session to load audit records.</div></div>
@@ -870,6 +926,24 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <div id="authModal" class="modal-backdrop" onclick="if (event.target === this) closeAuthModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="modal-header">
+        <h3 id="authModalTitle">Admin Session</h3>
+        <button class="btn ghost sm" onclick="closeAuthModal()">Close</button>
+      </div>
+      <div class="modal-body">
+        <p>Enter your <code>DPDP_ADMIN_TOKEN</code> to unlock consent, masking, audit, and erasure endpoints. Stored in session memory only.</p>
+        <label class="field" for="adminToken">Bearer Token</label>
+        <input id="adminToken" type="password" placeholder="DPDP_ADMIN_TOKEN" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost sm" onclick="clearToken()">Sign Out</button>
+        <button class="btn sm" onclick="saveToken()">Unlock</button>
+      </div>
     </div>
   </div>
 
@@ -886,7 +960,9 @@
     const state = {
       token: sessionStorage.getItem("dpdp_admin_token") || "",
       lastMasked: "",
-      lastScanUser: "user_42"
+      lastScanUser: "user_42",
+      auditEntries: [],
+      pendingEraseUser: ""
     };
 
     function applyTheme(theme) {
@@ -940,10 +1016,16 @@
       document.getElementById("authDot").className = ok ? "dot ok" : "dot warn";
     }
 
-    function focusTokenInput() {
+    function openAuthModal() {
+      const m = document.getElementById("authModal");
+      m.classList.add("open");
       const input = document.getElementById("adminToken");
-      input.focus();
-      input.select();
+      input.value = state.token;
+      setTimeout(() => { input.focus(); input.select(); }, 30);
+    }
+
+    function closeAuthModal() {
+      document.getElementById("authModal").classList.remove("open");
     }
 
     async function saveToken() {
@@ -956,6 +1038,7 @@
       const r = await api("GET", "/v1/metrics");
       if (r.status === 200) {
         updateAuthUI(true, "Authenticated");
+        closeAuthModal();
         toast("Session unlocked");
         refreshDashboard();
       } else {
@@ -969,6 +1052,7 @@
       sessionStorage.removeItem("dpdp_admin_token");
       document.getElementById("adminToken").value = "";
       updateAuthUI(false, "Locked");
+      closeAuthModal();
     }
 
     function switchTab(name) {
@@ -1039,10 +1123,11 @@
       const t0 = performance.now();
       const r = await api("POST", "/v1/shield/mask", { user_id: userId, text, reversible });
       const ms = (performance.now() - t0).toFixed(1);
+      if (r.status === 401) { openAuthModal(); }
       if (r.status !== 200) {
         renderHighlightedSpans("", []);
         document.getElementById("scanOutput").textContent = JSON.stringify(r.data, null, 2);
-        toast("Unlock with admin token first (" + r.status + ")", true);
+        toast("Authentication required (" + r.status + ")", true);
         return;
       }
       state.lastMasked = r.data.masked_text;
@@ -1086,9 +1171,10 @@
       const stream = document.getElementById("pxStream").checked;
 
       const tokRes = await api("POST", "/v1/auth/sign-user", { user_id: userId, purpose, ttl_s: 300 });
+      if (tokRes.status === 401) { openAuthModal(); }
       if (tokRes.status !== 200) {
         document.getElementById("pxOutput").textContent = JSON.stringify(tokRes.data, null, 2);
-        toast("Unlock admin token to mint signed user tokens", true);
+        toast("Authentication required (" + tokRes.status + ")", true);
         return;
       }
 
@@ -1197,11 +1283,26 @@
       }
     }
 
-    async function eraseUser() {
+    function requestEraseConfirm() {
       const userId = document.getElementById("eUser").value.trim();
       if (!userId) return;
-      if (!confirm(`Erase all data for "${userId}"? This permanently shreds the user DEK.`)) return;
+      state.pendingEraseUser = userId;
+      document.getElementById("eraseConfirmText").textContent =
+        `Permanently shred DEK and erase all data for "${userId}"?`;
+      document.getElementById("eraseConfirm").classList.add("open");
+    }
+
+    function cancelEraseConfirm() {
+      state.pendingEraseUser = "";
+      document.getElementById("eraseConfirm").classList.remove("open");
+    }
+
+    async function confirmEraseUser() {
+      const userId = state.pendingEraseUser || document.getElementById("eUser").value.trim();
+      cancelEraseConfirm();
+      if (!userId) return;
       const r = await api("DELETE", "/v1/users/" + encodeURIComponent(userId));
+      if (r.status === 401) { openAuthModal(); return; }
       document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
       toast(r.status === 200 ? "User erased" : (r.status === 202 ? "Partial erasure queued" : "Erasure failed"), r.status >= 400);
       refreshDashboard();
@@ -1209,20 +1310,61 @@
 
     async function retryOutbox() {
       const r = await api("POST", "/v1/erasure/retry", {});
+      if (r.status === 401) { openAuthModal(); return; }
       document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
       toast("Outbox retry completed");
+      refreshDashboard();
     }
 
     async function loadReceipts() {
       const r = await api("GET", "/v1/erasure/receipts?limit=10");
+      if (r.status === 401) { openAuthModal(); return; }
       document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
+      updateOutboxBadge((r.data.pending_outbox || []).length);
+    }
+
+    function updateOutboxBadge(count) {
+      const badge = document.getElementById("outboxBadge");
+      if (count > 0) {
+        badge.textContent = String(count);
+        badge.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+      }
+    }
+
+    function renderAuditTable() {
+      const q = (document.getElementById("auditFilter").value || "").trim().toLowerCase();
+      const filtered = state.auditEntries.filter(e => {
+        if (!q) return true;
+        return (
+          String(e.purpose || "").toLowerCase().includes(q) ||
+          String(e.processor || "").toLowerCase().includes(q) ||
+          String(e.action || "").toLowerCase().includes(q) ||
+          String(e.seq || "").includes(q)
+        );
+      });
+      if (!filtered.length) {
+        document.getElementById("auditWrap").innerHTML =
+          `<div class="empty-state">${state.auditEntries.length ? "No entries match filter." : "No audit entries recorded yet."}</div>`;
+        return;
+      }
+      const rows = filtered.map(e =>
+        `<tr><td class="mono">#${e.seq}</td><td class="mono">${escapeHtml(e.purpose)}</td>` +
+        `<td class="mono">${escapeHtml(e.processor)}</td><td>${escapeHtml(e.action)}</td>` +
+        `<td class="mono">${e.total_masked}</td><td class="mono">${e.latency_ms}ms</td>` +
+        `<td class="mono">${escapeHtml((e.entry_hash || "").slice(0, 12))}</td></tr>`
+      ).join("");
+      document.getElementById("auditWrap").innerHTML =
+        `<div class="table-wrap"><table><thead><tr><th>Seq</th><th>Purpose</th><th>Processor</th><th>Action</th><th>Masked</th><th>Overhead</th><th>Chain Hash</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     async function refreshDashboard() {
-      const [m, a, v] = await Promise.all([
+      const [m, a, v, er] = await Promise.all([
         api("GET", "/v1/metrics"),
-        api("GET", "/v1/audit?limit=30"),
-        api("GET", "/v1/audit/verify")
+        api("GET", "/v1/audit?limit=100"),
+        api("GET", "/v1/audit/verify"),
+        api("GET", "/v1/erasure/receipts?limit=1")
       ]);
       if (m.status === 200) {
         document.getElementById("kCalls").textContent = m.data.requests_total;
@@ -1236,19 +1378,11 @@
         document.getElementById("verifyOut").textContent = JSON.stringify(v.data, null, 2);
       }
       if (a.status === 200) {
-        const entries = a.data.entries || [];
-        if (!entries.length) {
-          document.getElementById("auditWrap").innerHTML = `<div class="empty-state">No audit entries recorded yet.</div>`;
-          return;
-        }
-        const rows = entries.map(e =>
-          `<tr><td class="mono">#${e.seq}</td><td class="mono">${escapeHtml(e.purpose)}</td>` +
-          `<td class="mono">${escapeHtml(e.processor)}</td><td>${escapeHtml(e.action)}</td>` +
-          `<td class="mono">${e.total_masked}</td><td class="mono">${e.latency_ms}ms</td>` +
-          `<td class="mono">${escapeHtml((e.entry_hash || "").slice(0, 12))}</td></tr>`
-        ).join("");
-        document.getElementById("auditWrap").innerHTML =
-          `<div class="table-wrap"><table><thead><tr><th>Seq</th><th>Purpose</th><th>Processor</th><th>Action</th><th>Masked</th><th>Overhead</th><th>Chain Hash</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        state.auditEntries = a.data.entries || [];
+        renderAuditTable();
+      }
+      if (er.status === 200) {
+        updateOutboxBadge((er.data.pending_outbox || []).length);
       }
     }
 
@@ -1279,6 +1413,9 @@
       });
       document.getElementById("adminToken").addEventListener("keydown", e => {
         if (e.key === "Enter") { e.preventDefault(); saveToken(); }
+      });
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") { closeAuthModal(); cancelEraseConfirm(); }
       });
     }
     boot();
