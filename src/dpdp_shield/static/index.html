@@ -498,6 +498,62 @@
     .mt { margin-top: 14px; }
     .mb { margin-bottom: 14px; }
 
+    .span-view {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 10px;
+      color: var(--text-secondary);
+      display: none;
+    }
+    .span-hit {
+      color: var(--text);
+      background: var(--surface-2);
+      border-bottom: 2px solid var(--accent);
+      border-radius: 3px;
+      padding: 1px 3px;
+      cursor: help;
+    }
+    .span-hit[data-type="AADHAAR"] { border-bottom-color: #ef4444; }
+    .span-hit[data-type="PAN"] { border-bottom-color: #f59e0b; }
+    .span-hit[data-type="UPI_ID"] { border-bottom-color: #22c55e; }
+    .span-hit[data-type="PHONE"] { border-bottom-color: #3b82f6; }
+    .span-hit[data-type="BANK_ACCOUNT"] { border-bottom-color: #a855f7; }
+    .span-hit[data-type="IFSC"] { border-bottom-color: #ec4899; }
+    .span-hit[data-type="CARD"] { border-bottom-color: #06b6d4; }
+    .span-hit-label {
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-muted);
+      margin-left: 6px;
+    }
+    .sub-label {
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin: 0 0 6px;
+    }
+
     @media (max-width: 900px) {
       .app { grid-template-columns: 1fr; }
       aside.sidebar {
@@ -613,7 +669,7 @@
                   <label><input type="checkbox" id="scanReversible" checked /> Reversible 128-bit vault tokens</label>
                 </div>
                 <div class="row tight">
-                  <button class="btn" onclick="runMask()">Mask PII</button>
+                  <button class="btn" onclick="runMask()">Mask PII <span class="kbd">Ctrl+↵</span></button>
                   <button class="btn secondary" onclick="runUnmask()">Unmask Last</button>
                 </div>
               </div>
@@ -625,8 +681,12 @@
                   <h2>Sanitized Output</h2>
                   <p>Payload forwarded upstream after masking and checksum validation.</p>
                 </div>
+                <button class="btn ghost sm" onclick="copyTextFrom('scanOutput', 'Masked output copied')">Copy</button>
               </div>
               <div class="card-body">
+                <div id="scanHighlightLabel" class="sub-label" style="display:none">Detected Spans in Original</div>
+                <div id="scanHighlight" class="span-view"></div>
+                <div class="sub-label">Masked Payload</div>
                 <div id="scanOutput" class="output">Run "Mask PII" to inspect sanitized output.</div>
                 <div id="scanMeta" class="meta-line"></div>
                 <div id="scanTableWrap"></div>
@@ -679,7 +739,7 @@
                   <label><input type="checkbox" id="pxUnmask" checked /> Unmask response</label>
                   <label><input type="checkbox" id="pxStream" /> Test <code>stream: true</code> (400)</label>
                 </div>
-                <button class="btn" onclick="runProxyCall()">Send Request</button>
+                <button class="btn" onclick="runProxyCall()">Send Request <span class="kbd">Ctrl+↵</span></button>
               </div>
             </div>
 
@@ -689,6 +749,7 @@
                   <h2>Response</h2>
                   <p>HTTP status, proxy metadata headers, and JSON body.</p>
                 </div>
+                <button class="btn ghost sm" onclick="copyTextFrom('pxOutput', 'Response JSON copied')">Copy</button>
               </div>
               <div class="card-body">
                 <div id="pxHeaders" class="meta-line" style="margin-top:0;margin-bottom:10px"></div>
@@ -930,6 +991,47 @@
       document.getElementById("scanInput").value = samples[kind] || "";
     }
 
+    function copyTextFrom(elementId, label) {
+      const el = document.getElementById(elementId);
+      const text = el ? el.textContent : "";
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => toast(label || "Copied to clipboard"),
+          () => toast("Copy failed", true)
+        );
+      } else {
+        toast("Clipboard unavailable", true);
+      }
+    }
+
+    function renderHighlightedSpans(original, matches) {
+      const view = document.getElementById("scanHighlight");
+      const lbl = document.getElementById("scanHighlightLabel");
+      if (!matches || !matches.length) {
+        view.style.display = "none";
+        lbl.style.display = "none";
+        view.innerHTML = "";
+        return;
+      }
+      const sorted = [...matches].sort((a, b) => a.start - b.start);
+      let html = "";
+      let cursor = 0;
+      for (const m of sorted) {
+        if (m.start < cursor) continue;
+        html += escapeHtml(original.slice(cursor, m.start));
+        const tip = escapeHtml(`${m.entity_type} · ${Math.round(m.confidence * 100)}% · ${m.validator}`);
+        html += `<span class="span-hit" data-type="${escapeHtml(m.entity_type)}" title="${tip}">` +
+          escapeHtml(original.slice(m.start, m.end)) +
+          `<span class="span-hit-label">${escapeHtml(m.entity_type)}</span></span>`;
+        cursor = m.end;
+      }
+      html += escapeHtml(original.slice(cursor));
+      view.innerHTML = html;
+      view.style.display = "block";
+      lbl.style.display = "block";
+    }
+
     async function runMask() {
       const userId = document.getElementById("scanUser").value.trim() || "user_42";
       const text = document.getElementById("scanInput").value;
@@ -938,12 +1040,14 @@
       const r = await api("POST", "/v1/shield/mask", { user_id: userId, text, reversible });
       const ms = (performance.now() - t0).toFixed(1);
       if (r.status !== 200) {
+        renderHighlightedSpans("", []);
         document.getElementById("scanOutput").textContent = JSON.stringify(r.data, null, 2);
         toast("Unlock with admin token first (" + r.status + ")", true);
         return;
       }
       state.lastMasked = r.data.masked_text;
       state.lastScanUser = userId;
+      renderHighlightedSpans(text, r.data.matches);
       document.getElementById("scanOutput").textContent = r.data.masked_text;
       document.getElementById("scanMeta").innerHTML =
         `<span>Matches: <strong>${r.data.matches.length}</strong></span>` +
@@ -1167,6 +1271,15 @@
         document.getElementById("adminToken").value = state.token;
         saveToken();
       }
+      document.getElementById("scanInput").addEventListener("keydown", e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runMask(); }
+      });
+      document.getElementById("pxPrompt").addEventListener("keydown", e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runProxyCall(); }
+      });
+      document.getElementById("adminToken").addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); saveToken(); }
+      });
     }
     boot();
   </script>
