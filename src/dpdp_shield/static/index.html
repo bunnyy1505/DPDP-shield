@@ -1,404 +1,848 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DPDP Shield — Privacy Guardrail Console</title>
+  <title>DPDP Shield — Console</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #121826;
-      --surface-2: #182033;
-      --border: #243047;
-      --text: #e6ecf5;
-      --muted: #8ea0bd;
-      --accent: #22d3ee;
-      --accent-2: #10b981;
-      --warn: #f59e0b;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, sans-serif;
+      --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --radius: 8px;
+      --radius-sm: 6px;
+      --sidebar-w: 236px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #09090b;
+      --sidebar: #0c0c0f;
+      --surface: #111114;
+      --surface-2: #18181c;
+      --surface-hover: #1f1f24;
+      --border: #242429;
+      --border-strong: #32323a;
+      --text: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --primary-bg: #f4f4f5;
+      --primary-fg: #09090b;
+      --primary-hover: #e4e4e7;
+      --accent: #3b82f6;
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.1);
+      --ok-border: rgba(34, 197, 94, 0.25);
+      --warn: #eab308;
+      --warn-bg: rgba(234, 179, 8, 0.1);
+      --warn-border: rgba(234, 179, 8, 0.28);
       --danger: #ef4444;
-      --radius: 12px;
-      --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --danger-bg: rgba(239, 68, 68, 0.1);
+      --danger-border: rgba(239, 68, 68, 0.28);
+      --danger-fg: #fca5a5;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --modal-backdrop: rgba(0, 0, 0, 0.65);
+    }
+
+    html[data-theme="light"] {
+      --bg: #fafafa;
+      --sidebar: #f4f4f5;
+      --surface: #ffffff;
+      --surface-2: #f4f4f5;
+      --surface-hover: #ececef;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text: #09090b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --primary-bg: #18181b;
+      --primary-fg: #fafafa;
+      --primary-hover: #27272a;
+      --accent: #2563eb;
+      --ok: #16a34a;
+      --ok-bg: rgba(22, 163, 74, 0.08);
+      --ok-border: rgba(22, 163, 74, 0.22);
+      --warn: #ca8a04;
+      --warn-bg: rgba(202, 138, 4, 0.08);
+      --warn-border: rgba(202, 138, 4, 0.24);
+      --danger: #dc2626;
+      --danger-bg: rgba(220, 38, 38, 0.07);
+      --danger-border: rgba(220, 38, 38, 0.22);
+      --danger-fg: #b91c1c;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --modal-backdrop: rgba(9, 9, 11, 0.35);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: var(--sans);
-      background:
-        radial-gradient(1200px 500px at 15% -10%, rgba(34, 211, 238, 0.08), transparent 60%),
-        radial-gradient(900px 400px at 90% -5%, rgba(16, 185, 129, 0.07), transparent 60%),
-        var(--bg);
+      font-family: var(--font-sans);
+      background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
+      font-size: 13.5px;
       line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .container { max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px; }
-
-    header {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
-      margin-bottom: 22px;
+    .app {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) 1fr;
+      min-height: 100vh;
     }
 
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .logo {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      display: grid; place-items: center; color: #061019; font-weight: 800; font-size: 16px;
-      box-shadow: 0 0 24px rgba(34, 211, 238, 0.25);
+    /* Sidebar */
+    aside.sidebar {
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 16px 12px;
     }
-    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand p { font-size: 12px; color: var(--muted); }
 
-    .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-
-    .pill {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 6px 12px; border-radius: 999px;
-      background: var(--surface); border: 1px solid var(--border);
-      font-size: 12px; color: var(--muted);
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
     }
-    .pill strong { color: var(--text); font-weight: 600; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-    .dot.ok { background: var(--accent-2); box-shadow: 0 0 10px rgba(16, 185, 129, 0.7); }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+    .brand-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+    .nav-section-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      padding: 6px 10px 4px;
+    }
+
+    nav.side-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s, color 0.12s;
+    }
+    .nav-btn:hover { background: var(--surface-hover); color: var(--text); }
+    .nav-btn.active {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .nav-btn svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.85; }
+    .nav-badge {
+      margin-left: auto;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      border: 1px solid var(--warn-border);
+      display: none;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .status-left { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+    .dot.ok { background: var(--ok); }
     .dot.err { background: var(--danger); }
+    .dot.warn { background: var(--warn); }
 
-    .auth-bar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 20px;
+    .session-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.12s;
     }
-    .auth-bar label { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-    .auth-bar input { flex: 1; min-width: 240px; }
-    .auth-status { font-size: 12px; font-weight: 600; }
-    .auth-status.ok { color: var(--accent-2); }
-    .auth-status.warn { color: var(--warn); }
+    .session-card:hover { border-color: var(--border-strong); }
+    .session-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .session-title { font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .session-action { font-size: 11px; color: var(--text-muted); flex-shrink: 0; }
 
-    nav.tabs {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;
+    /* Main Content */
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
     }
-    .tab-btn {
-      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
-      padding: 10px 16px; border-radius: 10px; cursor: pointer; font-size: 13px;
-      font-weight: 600; transition: all 0.15s ease;
+
+    .topbar {
+      height: 56px;
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 10;
     }
-    .tab-btn:hover { color: var(--text); border-color: #364769; }
-    .tab-btn.active {
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.16), rgba(16, 185, 129, 0.12));
-      border-color: var(--accent); color: var(--text);
+    .topbar-title h1 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .topbar-title p { font-size: 12px; color: var(--text-muted); }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+    .content {
+      padding: 24px 28px 48px;
+      max-width: 1160px;
+      width: 100%;
     }
 
     .panel { display: none; }
     .panel.active { display: block; }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
-    @media (max-width: 860px) { .grid-2, .grid-4 { grid-template-columns: 1fr; } }
+    .auth-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+    }
+    .auth-strip label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .auth-strip input { flex: 1; min-width: 200px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
 
     .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
     }
-    .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
-    .card .sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-header h2 { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; }
+    .card-header p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .card-body { padding: 16px 18px; }
 
     .kpi {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
     }
-    .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; letter-spacing: -0.02em; }
-    .kpi .value.ok { color: var(--accent-2); }
-    .kpi .value.err { color: var(--danger); }
-
-    label.field { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; font-weight: 500; }
-
-    input[type="text"], input[type="password"], input[type="number"], select, textarea {
-      width: 100%; background: var(--bg); border: 1px solid var(--border);
-      color: var(--text); border-radius: 8px; padding: 9px 11px; font-size: 13px;
-      font-family: var(--sans); outline: none; transition: border-color 0.15s;
+    .kpi-label { font-size: 11px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.02em; }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
     }
-    textarea { font-family: var(--mono); font-size: 12.5px; resize: vertical; min-height: 110px; }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .kpi-value.ok { color: var(--ok); }
+    .kpi-value.err { color: var(--danger); }
+
+    label.field {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 12px 0 5px;
+    }
+    label.field:first-child { margin-top: 0; }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    textarea {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      resize: vertical;
+      min-height: 116px;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+    }
 
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .row > * { flex: 1; min-width: 120px; }
     .row.tight > * { flex: 0 0 auto; min-width: auto; }
 
-    .checks { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0; font-size: 13px; color: var(--text); }
-    .checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .checks { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; font-size: 12.5px; color: var(--text-secondary); }
+    .checks label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+    .checks input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; }
 
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .seg-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .chip {
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 999px; padding: 4px 10px; font-size: 11.5px; cursor: pointer;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.12s;
     }
-    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-hover); }
 
     button.btn {
-      background: linear-gradient(135deg, var(--accent), #06b6d4);
-      color: #051218; border: none; border-radius: 8px;
-      padding: 9px 16px; font-size: 13px; font-weight: 700;
-      cursor: pointer; transition: opacity 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--primary-bg);
+      color: var(--primary-fg);
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 7px 14px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+      white-space: nowrap;
     }
-    button.btn:hover { opacity: 0.9; }
+    button.btn:hover { background: var(--primary-hover); }
     button.btn.secondary {
-      background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+      font-weight: 500;
     }
+    button.btn.secondary:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    button.btn.ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border-color: var(--border);
+      font-weight: 500;
+    }
+    button.btn.ghost:hover { background: var(--surface-hover); color: var(--text); }
     button.btn.danger {
-      background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5);
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      border-color: var(--danger-border);
+      font-weight: 600;
     }
-    button.btn.danger:hover { background: rgba(239, 68, 68, 0.28); }
+    button.btn.danger:hover { border-color: var(--danger); }
     button.btn.sm { padding: 5px 10px; font-size: 12px; }
+    button.btn.icon-btn { width: 32px; height: 32px; padding: 0; }
 
     .output {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px; font-family: var(--mono); font-size: 12px;
-      white-space: pre-wrap; word-break: break-word; min-height: 76px; max-height: 360px; overflow: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 82px;
+      max-height: 360px;
+      overflow: auto;
+      color: var(--text);
     }
 
-    .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 6px;
-      font-size: 11px; font-weight: 700; font-family: var(--mono);
-      margin-right: 4px;
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      letter-spacing: 0.02em;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-secondary);
     }
-    .b-AADHAAR { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-    .b-PAN { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
-    .b-PHONE { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
-    .b-UPI_ID { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-    .b-BANK_ACCOUNT { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
-    .b-IFSC { background: rgba(236, 72, 153, 0.18); color: #f9a8d4; }
-    .b-CARD { background: rgba(34, 211, 238, 0.18); color: #67e8f9; }
-    .b-ok { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
-    .b-warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
-    .b-err { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .tag.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+    .tag.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+    .tag.err { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-fg); }
 
-    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
-    td.mono { font-family: var(--mono); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+    th {
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--surface-2);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--surface-hover); }
+    td.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 12px; }
+
+    .meta-line {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-line strong { color: var(--text); font-weight: 600; }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
 
     .toast {
-      position: fixed; bottom: 20px; right: 20px; z-index: 99;
-      background: var(--surface-2); border: 1px solid var(--accent);
-      color: var(--text); padding: 10px 16px; border-radius: 10px;
-      font-size: 13px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 120;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       display: none;
     }
-    .toast.err { border-color: var(--danger); color: #fecaca; }
+    .toast.err { border-color: var(--danger-border); color: var(--danger-fg); }
+
     .mt { margin-top: 14px; }
-    .mb { margin-bottom: 10px; }
-    .meta-line { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px; }
+    .mb { margin-bottom: 14px; }
+
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      aside.sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      nav.side-nav { flex-direction: row; flex-wrap: wrap; }
+      .nav-btn { width: auto; }
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+      .topbar, .content { padding-left: 16px; padding-right: 16px; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
+  <div class="app">
+    <aside class="sidebar">
       <div class="brand">
-        <div class="logo">DS</div>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
         <div>
-          <h1>DPDP Shield Console</h1>
-          <p>DPDP Rules 2025 PII guardrail proxy · Zero raw PII leaves your boundary</p>
+          <div class="brand-name">DPDP Shield</div>
+          <div class="brand-sub">Privacy Proxy</div>
         </div>
       </div>
-      <div class="header-right">
-        <span class="pill"><span id="healthDot" class="dot"></span><span id="healthText">Checking…</span></span>
-      </div>
-    </header>
 
-    <div class="auth-bar">
-      <label for="adminToken">ADMIN TOKEN</label>
-      <input id="adminToken" type="password" placeholder="Paste DPDP_ADMIN_TOKEN to unlock consent, masking, audit & erasure" />
-      <button class="btn sm" onclick="saveToken()">Unlock</button>
-      <button class="btn sm secondary" onclick="clearToken()">Clear</button>
-      <span id="authStatus" class="auth-status warn">Locked</span>
+      <div class="nav-section-label">Workspace</div>
+      <nav class="side-nav">
+        <button class="nav-btn active" data-tab="scanner" onclick="switchTab('scanner')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          Masking Lab
+        </button>
+        <button class="nav-btn" data-tab="proxy" onclick="switchTab('proxy')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Proxy Playground
+        </button>
+        <button class="nav-btn" data-tab="consent" onclick="switchTab('consent')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+          Consents
+        </button>
+        <button class="nav-btn" data-tab="audit" onclick="switchTab('audit')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+          Audit &amp; Erasure
+          <span id="outboxBadge" class="nav-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-row">
+          <span class="status-left"><span id="healthDot" class="dot"></span><span id="healthText">Checking</span></span>
+          <span class="tag" id="modeTag">HTTP</span>
+        </div>
+        <div class="session-card" onclick="focusTokenInput()">
+          <div class="session-meta">
+            <span id="authDot" class="dot warn"></span>
+            <span id="authStatus" class="session-title">Locked</span>
+          </div>
+          <span class="session-action">Admin</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="pageTitle">Masking Lab</h1>
+          <p id="pageSub">Inspect Hinglish PII detection, checksum validation, and vault tokenization.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn ghost icon-btn" title="Toggle theme" onclick="toggleTheme()" aria-label="Toggle theme">
+            <svg id="themeIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="auth-strip">
+          <label for="adminToken">Admin Token</label>
+          <input id="adminToken" type="password" placeholder="Paste DPDP_ADMIN_TOKEN to unlock admin endpoints" />
+          <button class="btn sm" onclick="saveToken()">Unlock</button>
+          <button class="btn sm ghost" onclick="clearToken()">Clear</button>
+        </div>
+
+        <!-- PANEL 1: SCANNER -->
+        <section id="tab-scanner" class="panel active">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Input Message</h2>
+                  <p>Aadhaar, PAN, phone, UPI ID, bank account, IFSC, and cards.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="seg-row">
+                  <button class="chip" onclick="loadSample('kyc')">KYC dump</button>
+                  <button class="chip" onclick="loadSample('dev')">Devanagari</button>
+                  <button class="chip" onclick="loadSample('trap')">UPI + order trap</button>
+                  <button class="chip" onclick="loadSample('clean')">Benign prose</button>
+                </div>
+                <label class="field" for="scanUser">Vault tenant (User ID)</label>
+                <input id="scanUser" type="text" value="user_42" />
+                <label class="field" for="scanInput">Raw text</label>
+                <textarea id="scanInput">bhai mera pan ABCPE1234F, upi rahul@ybl, phone +91 98765 43210 aur aadhar 2345 6789 0124 hai</textarea>
+                <div class="checks">
+                  <label><input type="checkbox" id="scanReversible" checked /> Reversible 128-bit vault tokens</label>
+                </div>
+                <div class="row tight">
+                  <button class="btn" onclick="runMask()">Mask PII</button>
+                  <button class="btn secondary" onclick="runUnmask()">Unmask Last</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Sanitized Output</h2>
+                  <p>Payload forwarded upstream after masking and checksum validation.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="scanOutput" class="output">Run "Mask PII" to inspect sanitized output.</div>
+                <div id="scanMeta" class="meta-line"></div>
+                <div id="scanTableWrap"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 2: PROXY -->
+        <section id="tab-proxy" class="panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Request Builder</h2>
+                  <p>Mints a signed <code>X-DPDP-User-Token</code> and enforces consent.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <div>
+                    <label class="field" for="pxProvider">Provider</label>
+                    <select id="pxProvider">
+                      <option value="openai">OpenAI (/v1/chat/completions)</option>
+                      <option value="anthropic">Anthropic (/v1/messages)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field" for="pxModel">Model</label>
+                    <input id="pxModel" type="text" value="gpt-4o-mini" />
+                  </div>
+                </div>
+                <div class="row">
+                  <div>
+                    <label class="field" for="pxUser">User ID</label>
+                    <input id="pxUser" type="text" value="user_42" />
+                  </div>
+                  <div>
+                    <label class="field" for="pxPurpose">Purpose</label>
+                    <input id="pxPurpose" type="text" value="kyc_support" />
+                  </div>
+                </div>
+                <label class="field" for="pxPrompt">Message</label>
+                <textarea id="pxPrompt">Sir mera pan ABCPE1234F hai aur refund amit@ybl pe bhej dena</textarea>
+                <label class="field" for="pxToolJson">Tool call JSON (optional)</label>
+                <textarea id="pxToolJson" style="min-height:68px" placeholder='{"pan": "ABCPE1234F", "upi": "rahul@oksbi"}'></textarea>
+                <label class="field" for="pxApiKey">Upstream API key (optional, live mode only)</label>
+                <input id="pxApiKey" type="password" placeholder="sk-... (never persisted)" />
+                <div class="checks">
+                  <label><input type="checkbox" id="pxUnmask" checked /> Unmask response</label>
+                  <label><input type="checkbox" id="pxStream" /> Test <code>stream: true</code> (400)</label>
+                </div>
+                <button class="btn" onclick="runProxyCall()">Send Request</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Response</h2>
+                  <p>HTTP status, proxy metadata headers, and JSON body.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="pxHeaders" class="meta-line" style="margin-top:0;margin-bottom:10px"></div>
+                <div id="pxOutput" class="output">No request sent yet.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 3: CONSENT -->
+        <section id="tab-consent" class="panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Grant Consent</h2>
+                  <p>Explicit processors are required; wildcard access is disabled.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <label class="field" for="cUser">User ID</label>
+                <input id="cUser" type="text" value="user_42" />
+                <div class="row">
+                  <div>
+                    <label class="field" for="cPurpose">Purpose</label>
+                    <input id="cPurpose" type="text" value="kyc_support" />
+                  </div>
+                  <div>
+                    <label class="field" for="cTtl">TTL (days)</label>
+                    <input id="cTtl" type="number" min="1" value="365" />
+                  </div>
+                </div>
+                <label class="field">Allowed processors</label>
+                <div class="checks">
+                  <label><input type="checkbox" id="cOpenAI" checked /> openai</label>
+                  <label><input type="checkbox" id="cAnthropic" checked /> anthropic</label>
+                </div>
+                <button class="btn" onclick="grantConsent()">Grant Consent</button>
+                <div id="cGrantOut" class="output mt" style="min-height:72px">Ready to record a consent grant.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Consent Records</h2>
+                  <p>Inspect or revoke grants scoped to a user.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <input id="cLookupUser" type="text" value="user_42" placeholder="User ID" />
+                  <button class="btn secondary" style="flex:0 0 auto" onclick="loadConsents()">Load</button>
+                </div>
+                <div id="cListWrap"><div class="empty-state">Load a user ID to inspect consent records.</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 4: AUDIT & ERASURE -->
+        <section id="tab-audit" class="panel">
+          <div class="grid-4">
+            <div class="kpi"><div class="kpi-label">Total Requests</div><div id="kCalls" class="kpi-value">—</div></div>
+            <div class="kpi"><div class="kpi-label">Blocked (No Consent)</div><div id="kBlocked" class="kpi-value">—</div></div>
+            <div class="kpi"><div class="kpi-label">PII Masked</div><div id="kMasked" class="kpi-value">—</div></div>
+            <div class="kpi"><div class="kpi-label">Audit Integrity</div><div id="kChain" class="kpi-value">—</div></div>
+          </div>
+
+          <div class="grid-2 mb">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Right to Erasure</h2>
+                  <p>Shreds DEK, deletes tokens and consents, unlinks audit salt.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row">
+                  <input id="eUser" type="text" value="user_42" placeholder="User ID" />
+                  <button class="btn danger" style="flex:0 0 auto" onclick="eraseUser()">Erase User</button>
+                </div>
+                <div class="row tight mt">
+                  <button class="btn secondary sm" onclick="retryOutbox()">Retry Outbox</button>
+                  <button class="btn secondary sm" onclick="loadReceipts()">Receipts</button>
+                </div>
+                <div id="eOut" class="output mt" style="min-height:92px">No erasure executed in this session.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Hash-Chain Verification</h2>
+                  <p>Verifies SHA-256 links and external head anchor.</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row tight mb">
+                  <button class="btn" onclick="verifyAudit()">Verify Chain</button>
+                  <button class="btn secondary" onclick="refreshDashboard()">Refresh</button>
+                </div>
+                <div id="verifyOut" class="output" style="min-height:112px">Run verification to inspect chain state.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Audit Log</h2>
+                <p>PII-free entries storing purpose, processor, masked counts, and chain hash.</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="auditWrap"><div class="empty-state">Unlock admin session to load audit records.</div></div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
-
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="scanner" onclick="switchTab('scanner')">1. PII Masking Lab</button>
-      <button class="tab-btn" data-tab="proxy" onclick="switchTab('proxy')">2. LLM Proxy Playground</button>
-      <button class="tab-btn" data-tab="consent" onclick="switchTab('consent')">3. Consent Manager</button>
-      <button class="tab-btn" data-tab="audit" onclick="switchTab('audit')">4. Audit &amp; Erasure</button>
-    </nav>
-
-    <!-- TAB 1: SCANNER -->
-    <section id="tab-scanner" class="panel active">
-      <div class="grid-2">
-        <div class="card">
-          <h2>Test Hinglish Message</h2>
-          <p class="sub">Detect &amp; mask Aadhaar, PAN, phone, UPI ID, bank account, IFSC, and cards.</p>
-          <div class="chips">
-            <button class="chip" onclick="loadSample('kyc')">KYC Dump</button>
-            <button class="chip" onclick="loadSample('dev')">Devanagari Aadhaar</button>
-            <button class="chip" onclick="loadSample('trap')">UPI + Order Trap</button>
-            <button class="chip" onclick="loadSample('clean')">Hard Negative</button>
-          </div>
-          <label class="field" for="scanUser">User ID (vault tenant)</label>
-          <input id="scanUser" type="text" value="user_42" />
-          <label class="field" for="scanInput">Raw message</label>
-          <textarea id="scanInput">bhai mera pan ABCPE1234F, upi rahul@ybl, phone +91 98765 43210 aur aadhar 2345 6789 0124 hai</textarea>
-          <div class="checks">
-            <label><input type="checkbox" id="scanReversible" checked /> Reversible 128-bit vault tokens</label>
-          </div>
-          <div class="row tight">
-            <button class="btn" onclick="runMask()">Mask PII</button>
-            <button class="btn secondary" onclick="runUnmask()">Unmask Last Result</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2>Sanitized Output (Sent to LLM)</h2>
-          <p class="sub">Checksums verified via Verhoeff / Luhn and context disambiguation.</p>
-          <div id="scanOutput" class="output">Click "Mask PII" to inspect detection results.</div>
-          <div id="scanMeta" class="meta-line"></div>
-          <div id="scanTableWrap"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: LLM PROXY -->
-    <section id="tab-proxy" class="panel">
-      <div class="grid-2">
-        <div class="card">
-          <h2>Call LLM Through Proxy</h2>
-          <p class="sub">Auto-mints a signed <code>X-DPDP-User-Token</code> and checks consent before forwarding.</p>
-          <div class="row">
-            <div>
-              <label class="field" for="pxProvider">Provider</label>
-              <select id="pxProvider">
-                <option value="openai">OpenAI (/v1/chat/completions)</option>
-                <option value="anthropic">Anthropic (/v1/messages)</option>
-              </select>
-            </div>
-            <div>
-              <label class="field" for="pxModel">Model</label>
-              <input id="pxModel" type="text" value="gpt-4o-mini" />
-            </div>
-          </div>
-          <div class="row">
-            <div>
-              <label class="field" for="pxUser">User ID</label>
-              <input id="pxUser" type="text" value="user_42" />
-            </div>
-            <div>
-              <label class="field" for="pxPurpose">Purpose</label>
-              <input id="pxPurpose" type="text" value="kyc_support" />
-            </div>
-          </div>
-          <label class="field" for="pxPrompt">User message</label>
-          <textarea id="pxPrompt">Sir mera pan ABCPE1234F hai aur refund amit@ybl pe bhej dena</textarea>
-          <label class="field" for="pxToolJson">Optional tool call JSON (tests recursive masking)</label>
-          <textarea id="pxToolJson" style="min-height:66px" placeholder='{"pan": "ABCPE1234F", "upi": "rahul@oksbi"}'></textarea>
-          <label class="field" for="pxApiKey">Optional upstream API key (used only if mock mode is OFF)</label>
-          <input id="pxApiKey" type="password" placeholder="sk-... (never saved)" />
-          <div class="checks">
-            <label><input type="checkbox" id="pxUnmask" checked /> Unmask response</label>
-            <label><input type="checkbox" id="pxStream" /> Send <code>stream: true</code> (expect 400)</label>
-          </div>
-          <button class="btn" onclick="runProxyCall()">Send Through DPDP Shield</button>
-        </div>
-
-        <div class="card">
-          <h2>Proxy Response</h2>
-          <p class="sub">Inspect status code, DPDP response headers, and masked/unmasked body.</p>
-          <div id="pxHeaders" class="meta-line mb"></div>
-          <div id="pxOutput" class="output">Waiting for request…</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: CONSENT -->
-    <section id="tab-consent" class="panel">
-      <div class="grid-2">
-        <div class="card">
-          <h2>Grant Purpose-Scoped Consent</h2>
-          <p class="sub">Explicit processors are required — wildcard consent is disabled by default.</p>
-          <label class="field" for="cUser">User ID</label>
-          <input id="cUser" type="text" value="user_42" />
-          <div class="row">
-            <div>
-              <label class="field" for="cPurpose">Purpose</label>
-              <input id="cPurpose" type="text" value="kyc_support" />
-            </div>
-            <div>
-              <label class="field" for="cTtl">TTL (days)</label>
-              <input id="cTtl" type="number" min="1" value="365" />
-            </div>
-          </div>
-          <label class="field">Allowed LLM processors</label>
-          <div class="checks">
-            <label><input type="checkbox" id="cOpenAI" checked /> openai</label>
-            <label><input type="checkbox" id="cAnthropic" checked /> anthropic</label>
-          </div>
-          <button class="btn" onclick="grantConsent()">Grant Consent</button>
-          <div id="cGrantOut" class="output mt" style="min-height:60px"></div>
-        </div>
-
-        <div class="card">
-          <h2>Active &amp; Historical Consents</h2>
-          <p class="sub">Look up or revoke consents for any Data Principal.</p>
-          <div class="row">
-            <input id="cLookupUser" type="text" value="user_42" placeholder="User ID" />
-            <button class="btn secondary" style="flex:0 0 auto" onclick="loadConsents()">Load</button>
-          </div>
-          <div id="cListWrap"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: AUDIT & ERASURE -->
-    <section id="tab-audit" class="panel">
-      <div class="grid-4">
-        <div class="kpi"><div class="label">Total Calls</div><div id="kCalls" class="value">—</div></div>
-        <div class="kpi"><div class="label">Blocked (No Consent)</div><div id="kBlocked" class="value">—</div></div>
-        <div class="kpi"><div class="label">PII Entities Masked</div><div id="kMasked" class="value">—</div></div>
-        <div class="kpi"><div class="label">Audit Chain + Anchor</div><div id="kChain" class="value">—</div></div>
-      </div>
-
-      <div class="grid-2 mb" style="margin-bottom:16px">
-        <div class="card">
-          <h2>One-Call Erasure (DPDP §12)</h2>
-          <p class="sub">Crypto-shreds DEK, deletes vault tokens, cache &amp; consents, unlinks audit salt, and issues a signed receipt.</p>
-          <div class="row">
-            <input id="eUser" type="text" value="user_42" placeholder="User ID to erase everywhere" />
-            <button class="btn danger" style="flex:0 0 auto" onclick="eraseUser()">Delete User Everywhere</button>
-          </div>
-          <div class="row tight mt">
-            <button class="btn secondary sm" onclick="retryOutbox()">Retry Pending Outbox</button>
-            <button class="btn secondary sm" onclick="loadReceipts()">Refresh Receipts</button>
-          </div>
-          <div id="eOut" class="output mt" style="min-height:90px">No erasure executed yet in this session.</div>
-        </div>
-
-        <div class="card">
-          <h2>Tamper-Evident Chain Verification</h2>
-          <p class="sub">Checks SHA-256 link integrity AND the external signed head anchor (catches tail truncation).</p>
-          <div class="row tight mb">
-            <button class="btn" onclick="verifyAudit()">Verify Chain &amp; Anchor</button>
-            <button class="btn secondary" onclick="refreshDashboard()">Refresh All Metrics</button>
-          </div>
-          <div id="verifyOut" class="output" style="min-height:110px">Click "Verify Chain &amp; Anchor".</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Recent Hash-Chained Audit Log</h2>
-        <p class="sub">Zero raw prompts or PII stored — only unlinkable commitments, purpose, processor, and counts.</p>
-        <div id="auditWrap"></div>
-      </div>
-    </section>
   </div>
 
   <div id="toast" class="toast"></div>
 
   <script>
+    const PAGE_META = {
+      scanner: ["Masking Lab", "Inspect Hinglish PII detection, checksum validation, and vault tokenization."],
+      proxy: ["Proxy Playground", "Route OpenAI or Anthropic payloads through consent checks and recursive masking."],
+      consent: ["Consents", "Manage explicit purpose- and processor-scoped consent grants."],
+      audit: ["Audit & Erasure", "Verify hash-chain integrity, inspect call metadata, and execute user erasure."]
+    };
+
     const state = {
       token: sessionStorage.getItem("dpdp_admin_token") || "",
       lastMasked: "",
       lastScanUser: "user_42"
     };
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("dpdp_theme", theme);
+      const icon = document.getElementById("themeIcon");
+      if (theme === "light") {
+        icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+      } else {
+        icon.innerHTML = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+      }
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute("data-theme") || "dark";
+      applyTheme(cur === "dark" ? "light" : "dark");
+    }
 
     function toast(msg, isErr = false) {
       const el = document.getElementById("toast");
@@ -406,7 +850,7 @@
       el.className = isErr ? "toast err" : "toast";
       el.style.display = "block";
       clearTimeout(window._t);
-      window._t = setTimeout(() => { el.style.display = "none"; }, 3200);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 3000);
     }
 
     function escapeHtml(s) {
@@ -431,9 +875,14 @@
     }
 
     function updateAuthUI(ok, msg) {
-      const el = document.getElementById("authStatus");
-      el.textContent = msg;
-      el.className = ok ? "auth-status ok" : "auth-status warn";
+      document.getElementById("authStatus").textContent = msg;
+      document.getElementById("authDot").className = ok ? "dot ok" : "dot warn";
+    }
+
+    function focusTokenInput() {
+      const input = document.getElementById("adminToken");
+      input.focus();
+      input.select();
     }
 
     async function saveToken() {
@@ -445,11 +894,11 @@
       sessionStorage.setItem("dpdp_admin_token", state.token);
       const r = await api("GET", "/v1/metrics");
       if (r.status === 200) {
-        updateAuthUI(true, "Unlocked");
-        toast("Admin session unlocked");
+        updateAuthUI(true, "Authenticated");
+        toast("Session unlocked");
         refreshDashboard();
       } else {
-        updateAuthUI(false, "Invalid token (" + r.status + ")");
+        updateAuthUI(false, "Rejected (" + r.status + ")");
         toast("Invalid admin token", true);
       }
     }
@@ -462,8 +911,11 @@
     }
 
     function switchTab(name) {
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
       document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + name));
+      const [title, sub] = PAGE_META[name] || PAGE_META.scanner;
+      document.getElementById("pageTitle").textContent = title;
+      document.getElementById("pageSub").textContent = sub;
       if (name === "audit" && state.token) refreshDashboard();
       if (name === "consent" && state.token) loadConsents();
     }
@@ -494,30 +946,28 @@
       state.lastScanUser = userId;
       document.getElementById("scanOutput").textContent = r.data.masked_text;
       document.getElementById("scanMeta").innerHTML =
-        `<span>Detected: <strong>${r.data.matches.length}</strong></span>` +
+        `<span>Matches: <strong>${r.data.matches.length}</strong></span>` +
         `<span>Round-trip: <strong>${ms} ms</strong></span>`;
 
       if (!r.data.matches.length) {
-        document.getElementById("scanTableWrap").innerHTML = `<p class="meta-line">No PII detected — safe to forward.</p>`;
+        document.getElementById("scanTableWrap").innerHTML = `<div class="empty-state">No PII detected.</div>`;
         return;
       }
       const rows = r.data.matches.map(m =>
-        `<tr><td><span class="badge b-${escapeHtml(m.entity_type)}">${escapeHtml(m.entity_type)}</span></td>` +
-        `<td class="mono">${m.start}..${m.end}</td><td>${Math.round(m.confidence * 100)}%</td><td class="mono">${escapeHtml(m.validator)}</td></tr>`
+        `<tr><td><span class="tag">${escapeHtml(m.entity_type)}</span></td>` +
+        `<td class="mono">${m.start}..${m.end}</td><td class="mono">${Math.round(m.confidence * 100)}%</td>` +
+        `<td class="mono">${escapeHtml(m.validator)}</td></tr>`
       ).join("");
       document.getElementById("scanTableWrap").innerHTML =
-        `<table><thead><tr><th>Entity</th><th>Span</th><th>Conf</th><th>Validator</th></tr></thead><tbody>${rows}</tbody></table>`;
+        `<div class="table-wrap"><table><thead><tr><th>Entity</th><th>Span</th><th>Conf</th><th>Validator</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     async function runUnmask() {
       if (!state.lastMasked) { toast("Run Mask PII first", true); return; }
       const r = await api("POST", "/v1/shield/unmask", { user_id: state.lastScanUser, text: state.lastMasked });
-      if (r.status !== 200) {
-        toast("Unmask failed (" + r.status + ")", true);
-        return;
-      }
-      document.getElementById("scanOutput").textContent =
-        "UNMASKED FOR " + state.lastScanUser + ":\n\n" + r.data.unmasked_text;
+      if (r.status !== 200) { toast("Unmask failed (" + r.status + ")", true); return; }
+      document.getElementById("scanOutput").textContent = r.data.unmasked_text;
+      document.getElementById("scanMeta").innerHTML = `<span>Restored for tenant <strong>${escapeHtml(state.lastScanUser)}</strong></span>`;
     }
 
     async function runProxyCall() {
@@ -531,7 +981,6 @@
       const unmask = document.getElementById("pxUnmask").checked;
       const stream = document.getElementById("pxStream").checked;
 
-      // Mint short-lived signed user token via admin endpoint.
       const tokRes = await api("POST", "/v1/auth/sign-user", { user_id: userId, purpose, ttl_s: 300 });
       if (tokRes.status !== 200) {
         document.getElementById("pxOutput").textContent = JSON.stringify(tokRes.data, null, 2);
@@ -573,12 +1022,12 @@
       }
 
       const r = await api("POST", endpoint, payload, hdrs);
-      const badgeCls = r.status < 300 ? "b-ok" : (r.status < 500 ? "b-warn" : "b-err");
+      const cls = r.status < 300 ? "ok" : (r.status < 500 ? "warn" : "err");
       document.getElementById("pxHeaders").innerHTML =
-        `<span class="badge ${badgeCls}">HTTP ${r.status}</span>` +
-        `<span>Request-Id: <code>${escapeHtml(r.headers.get("x-dpdp-request-id") || "—")}</code></span>` +
+        `<span class="tag ${cls}">HTTP ${r.status}</span>` +
+        `<span>Request ID: <strong>${escapeHtml(r.headers.get("x-dpdp-request-id") || "—")}</strong></span>` +
         `<span>Masked: <strong>${escapeHtml(r.headers.get("x-dpdp-masked-count") || "0")}</strong></span>` +
-        `<span>Audit Seq: <strong>${escapeHtml(r.headers.get("x-dpdp-audit-seq") || "—")}</strong></span>`;
+        `<span>Seq: <strong>${escapeHtml(r.headers.get("x-dpdp-audit-seq") || "—")}</strong></span>`;
       document.getElementById("pxOutput").textContent = JSON.stringify(r.data, null, 2);
     }
 
@@ -608,22 +1057,22 @@
       if (!userId) return;
       const r = await api("GET", "/v1/consents/" + encodeURIComponent(userId));
       if (r.status !== 200) {
-        document.getElementById("cListWrap").innerHTML = `<p class="meta-line">Unlock admin token to view consents.</p>`;
+        document.getElementById("cListWrap").innerHTML = `<div class="empty-state">Unlock admin token to view consents.</div>`;
         return;
       }
       const list = r.data.consents || [];
       if (!list.length) {
-        document.getElementById("cListWrap").innerHTML = `<p class="meta-line">No consents found for ${escapeHtml(userId)}.</p>`;
+        document.getElementById("cListWrap").innerHTML = `<div class="empty-state">No consents recorded for ${escapeHtml(userId)}.</div>`;
         return;
       }
       const rows = list.map(c =>
         `<tr><td class="mono">${escapeHtml(c.purpose)}</td>` +
         `<td class="mono">${escapeHtml((c.allowed_processors || []).join(", "))}</td>` +
-        `<td><span class="badge ${c.status === "granted" ? "b-ok" : "b-err"}">${escapeHtml(c.status)}</span></td>` +
+        `<td><span class="tag ${c.status === "granted" ? "ok" : "err"}">${escapeHtml(c.status)}</span></td>` +
         `<td>${c.status === "granted" ? `<button class="btn danger sm" onclick="revokeConsent('${escapeHtml(userId)}','${escapeHtml(c.consent_id)}')">Revoke</button>` : "—"}</td></tr>`
       ).join("");
       document.getElementById("cListWrap").innerHTML =
-        `<table><thead><tr><th>Purpose</th><th>Processors</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`;
+        `<div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Processors</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
 
     async function revokeConsent(userId, consentId) {
@@ -636,28 +1085,28 @@
       document.getElementById("verifyOut").textContent = JSON.stringify(r.data, null, 2);
       const el = document.getElementById("kChain");
       if (r.status === 200 && r.data.valid) {
-        el.textContent = r.data.anchor_checked ? "VALID (anchored)" : "VALID";
-        el.className = "value ok";
+        el.textContent = r.data.anchor_checked ? "Valid (Anchored)" : "Valid";
+        el.className = "kpi-value ok";
       } else {
-        el.textContent = r.data.reason || "INVALID";
-        el.className = "value err";
+        el.textContent = r.data.reason || "Invalid";
+        el.className = "kpi-value err";
       }
     }
 
     async function eraseUser() {
       const userId = document.getElementById("eUser").value.trim();
       if (!userId) return;
-      if (!confirm(`Erase ALL data for "${userId}" everywhere? This shreds their DEK permanently.`)) return;
+      if (!confirm(`Erase all data for "${userId}"? This permanently shreds the user DEK.`)) return;
       const r = await api("DELETE", "/v1/users/" + encodeURIComponent(userId));
       document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
-      toast(r.status === 200 ? "User erased & receipt signed" : (r.status === 202 ? "Partial erasure queued in outbox" : "Erasure failed"), r.status >= 400);
+      toast(r.status === 200 ? "User erased" : (r.status === 202 ? "Partial erasure queued" : "Erasure failed"), r.status >= 400);
       refreshDashboard();
     }
 
     async function retryOutbox() {
       const r = await api("POST", "/v1/erasure/retry", {});
       document.getElementById("eOut").textContent = JSON.stringify(r.data, null, 2);
-      toast("Outbox retry complete");
+      toast("Outbox retry completed");
     }
 
     async function loadReceipts() {
@@ -678,33 +1127,35 @@
       }
       if (v.status === 200) {
         const el = document.getElementById("kChain");
-        el.textContent = v.data.valid ? (v.data.anchor_checked ? "VALID ✓" : "VALID") : "TAMPERED ✗";
-        el.className = v.data.valid ? "value ok" : "value err";
+        el.textContent = v.data.valid ? (v.data.anchor_checked ? "Valid" : "Valid (Local)") : "Invalid";
+        el.className = v.data.valid ? "kpi-value ok" : "kpi-value err";
         document.getElementById("verifyOut").textContent = JSON.stringify(v.data, null, 2);
       }
       if (a.status === 200) {
         const entries = a.data.entries || [];
         if (!entries.length) {
-          document.getElementById("auditWrap").innerHTML = `<p class="meta-line">No audit entries yet.</p>`;
+          document.getElementById("auditWrap").innerHTML = `<div class="empty-state">No audit entries recorded yet.</div>`;
           return;
         }
         const rows = entries.map(e =>
           `<tr><td class="mono">#${e.seq}</td><td class="mono">${escapeHtml(e.purpose)}</td>` +
           `<td class="mono">${escapeHtml(e.processor)}</td><td>${escapeHtml(e.action)}</td>` +
-          `<td>${e.total_masked}</td><td class="mono">${e.latency_ms}ms</td>` +
-          `<td class="mono">${escapeHtml((e.entry_hash || "").slice(0, 12))}…</td></tr>`
+          `<td class="mono">${e.total_masked}</td><td class="mono">${e.latency_ms}ms</td>` +
+          `<td class="mono">${escapeHtml((e.entry_hash || "").slice(0, 12))}</td></tr>`
         ).join("");
         document.getElementById("auditWrap").innerHTML =
-          `<table><thead><tr><th>Seq</th><th>Purpose</th><th>Processor</th><th>Action</th><th>Masked</th><th>Overhead</th><th>Chain Hash</th></tr></thead><tbody>${rows}</tbody></table>`;
+          `<div class="table-wrap"><table><thead><tr><th>Seq</th><th>Purpose</th><th>Processor</th><th>Action</th><th>Masked</th><th>Overhead</th><th>Chain Hash</th></tr></thead><tbody>${rows}</tbody></table></div>`;
       }
     }
 
     async function boot() {
+      const savedTheme = localStorage.getItem("dpdp_theme") || "dark";
+      applyTheme(savedTheme);
       try {
         const r = await fetch("/health");
         if (r.ok) {
           document.getElementById("healthDot").className = "dot ok";
-          document.getElementById("healthText").textContent = "Proxy Online";
+          document.getElementById("healthText").textContent = "Online";
         } else {
           throw new Error();
         }
